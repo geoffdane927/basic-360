@@ -26,7 +26,10 @@ static const DWORD FVF2=D3DFVF_XYZRHW|D3DFVF_DIFFUSE;
 struct V3 { float x,y,z; };
 static const DWORD FVF3=D3DFVF_XYZ;
 static std::vector<std::string> projectFiles;
-static void PumpInput();
+static void PumpInput(); static void Render();
+struct DrawCommand { std::string name; std::vector<double> a; };
+static std::vector<DrawCommand> drawCommands; static bool cubeRequested=false;
+static void Graphics(const std::string& name,const std::vector<double>& a){if(name=="clear"){drawCommands.clear();cubeRequested=false;}else if(name=="cube")cubeRequested=true;else{DrawCommand c;c.name=name;c.a=a;drawCommands.push_back(c);if(drawCommands.size()>100)drawCommands.erase(drawCommands.begin());}}
 
 static void Text(int x,int y,const std::string&s,DWORD c,int width=1200){
  if(!font)return; std::wstring w; for(size_t i=0;i<s.size();++i) w+=(unsigned char)s[i]<128?(wchar_t)(unsigned char)s[i]:L'?';
@@ -58,6 +61,7 @@ static void Back(){if(cy>=(int)code.size())return;if(cx>0){code[cy].erase(cx-1,1
 static void Newline(){while(cy>=(int)code.size())code.push_back("");std::string tail=code[cy].substr(cx);code[cy].erase(cx);int indent=0;while(indent<(int)code[cy].size()&&code[cy][indent]==' ')++indent;if(code[cy].find(':')!=std::string::npos)indent+=4;code.insert(code.begin()+cy+1,tail);++cy;cx=0;for(int i=0;i<indent;++i)Insert(' ');dirty=true;}
 static void KeepCursorVisible(){if(cy<top)top=cy;if(cy>=top+23)top=cy-22;}
 static void DrawCube(){
+ D3DVIEWPORT9 oldvp;dev->GetViewport(&oldvp);D3DVIEWPORT9 vp={930,360,340,306,0.0f,1.0f};dev->SetViewport(&vp);
  D3DXMATRIX world,view,proj;static float angle=0;angle+=0.006f;
  D3DXMatrixRotationYawPitchRoll(&world,angle,angle*0.7f,0);
  D3DXVECTOR3 eye(0,0,-4),at(0,0,0),up(0,1,0);D3DXMatrixLookAtLH(&view,&eye,&at,&up);D3DXMatrixPerspectiveFovLH(&proj,0.85f,1.5f,0.1f,100);
@@ -68,13 +72,22 @@ static void DrawCube(){
  dev->DrawPrimitiveUP(D3DPT_LINELIST,12,lines,sizeof(V3));
  D3DXMATRIX id;D3DXMatrixIdentity(&id);dev->SetTransform(D3DTS_WORLD,&id);dev->SetTransform(D3DTS_VIEW,&id);dev->SetTransform(D3DTS_PROJECTION,&id);
 }
+static void DrawPreview(){
+ Quad(930,360,340,306,RGB(12,18,25));Edge(930,360,340,306,RGB(70,125,170));Text(946,370,"GRAPHICS PREVIEW",RGB(255,210,90));
+ for(size_t i=0;i<drawCommands.size();++i){DrawCommand &c=drawCommands[i];double*x=0;
+  if(c.name=="rect"){float x=(float)c.a[0],y=(float)c.a[1],w=(float)c.a[2],h=(float)c.a[3];Quad(940+x,400+y,w,h,RGB(65,160,225));}
+  else if(c.name=="line"){V2 v[2]={{940+(float)c.a[0],400+(float)c.a[1],0,1,RGB(245,190,70)},{940+(float)c.a[2],400+(float)c.a[3],0,1,RGB(245,190,70)}};dev->SetFVF(FVF2);dev->DrawPrimitiveUP(D3DPT_LINELIST,1,v,sizeof(V2));}
+  else if(c.name=="circle"){float x=940+(float)c.a[0],y=400+(float)c.a[1],r=(float)c.a[2];for(int j=0;j<32;++j){float a=j*6.2831853f/32,b=(j+1)*6.2831853f/32;V2 v[2]={{x+cosf(a)*r,y+sinf(a)*r,0,1,RGB(90,220,150)},{x+cosf(b)*r,y+sinf(b)*r,0,1,RGB(90,220,150)}};dev->SetFVF(FVF2);dev->DrawPrimitiveUP(D3DPT_LINELIST,1,v,sizeof(V2));}}
+ }
+ if(cubeRequested)DrawCube();else Text(946,635,"Run a script with cube(1) for 3D",RGB(125,145,165));
+}
 static void DrawDocs(){
  if(!docsOpen)return;Quad(930,48,340,516,RGB(27,33,43));Edge(930,48,340,516,RGB(70,125,170));
  Text(948,60,"LANGUAGE REFERENCE",RGB(255,210,90),300);
  Text(948,94,"Variables",RGB(115,200,255));Text(948,118,"score = 10",RGB(225,230,238));Text(948,142,"name = \"Player\"",RGB(225,230,238));
  Text(948,180,"Output / input",RGB(115,200,255));Text(948,204,"print(\"Hello\")",RGB(225,230,238));Text(948,228,"name = input(\"Name? \")",RGB(225,230,238));
  Text(948,266,"Decisions and loops",RGB(115,200,255));Text(948,290,"if score > 5:",RGB(225,230,238));Text(948,314,"    print(\"Great\")",RGB(225,230,238));Text(948,338,"for i in range(10):",RGB(225,230,238));Text(948,362,"    print(i)",RGB(225,230,238));
- Text(948,400,"2D drawing",RGB(115,200,255));Text(948,424,"clear_screen()",RGB(225,230,238));Text(948,448,"rect(x,y,w,h)",RGB(225,230,238));Text(948,472,"line(x1,y1,x2,y2)",RGB(225,230,238));Text(948,496,"circle(x,y,r)",RGB(225,230,238));Text(948,530,"3D preview",RGB(115,200,255));Text(948,554,"cube(size)",RGB(225,230,238));
+ Text(948,250,"Graphics: clear_screen(), rect(), line(), circle(), cube()",RGB(115,200,255));
 }
 static void Render(){
  if(!dev)return;dev->Clear(0,0,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,RGB(15,19,26),1,0);
@@ -87,14 +100,14 @@ static void Render(){
   if(consoleOpen){Quad(178,574,742,93,RGB(13,17,23));Text(194,582,"OUTPUT / CONSOLE",RGB(255,210,90));int st=(int)consoleLines.size()-3;if(st<0)st=0;for(int i=st;i<(int)consoleLines.size();++i)Text(194,606+(i-st)*19,consoleLines[i],RGB(205,220,230));}
   Quad(930,42,350,625,RGB(22,28,37));DrawDocs();
   if(waiting){Quad(330,300,620,90,RGB(40,49,63));Edge(330,300,620,90,RGB(100,170,220));Text(350,318,prompt,RGB(255,255,255),580);Text(350,350,inputText+"_",RGB(255,210,90),580);}
-  if(runMode){Quad(930,580,340,86,RGB(31,43,57));Text(948,590,"LIVE GRAPHICS PREVIEW",RGB(255,210,90));DrawCube();}
+  
   Quad(0,667,1280,53,RGB(29,39,52));Text(14,678,"F1 Docs   F2 Save   F3 Open   F5 Run   Ctrl+S Save   Ctrl+Q Quit",RGB(145,190,225));Text(14,699,status,RGB(255,210,90));
   dev->EndScene();
  }dev->Present(0,0,0,0);
 }
 static void Run(){
- std::string src;for(size_t i=0;i<code.size();++i)src+=code[i]+"\n";consoleLines.clear();runMode=true;focus=2;
- BasicInterpreter vm(Output,Input);if(!vm.Run(src))AddConsole("ERROR: "+vm.Error());AddConsole("=== program finished ===");status="Finished - F5 runs again; F1 toggles docs";
+ std::string src;for(size_t i=0;i<code.size();++i)src+=code[i]+"\n";consoleLines.clear();drawCommands.clear();cubeRequested=false;runMode=true;focus=2;
+ BasicInterpreter vm(Output,Input,Graphics);if(!vm.Run(src))AddConsole("ERROR: "+vm.Error());AddConsole("=== program finished ===");status="Finished - F5 runs again; F1 toggles docs";
 }
 static void Activate(){if(focus==1){status="Editor focused - type code";}else if(focus==2){runMode=!runMode;status=runMode?"Graphics preview active":"Graphics preview paused";}else{consoleOpen=!consoleOpen;status=consoleOpen?"Console shown":"Console hidden";}}
 static void Controller(){
