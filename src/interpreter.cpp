@@ -13,7 +13,7 @@ BasicInterpreter::Value BasicInterpreter::Value::Bool(bool b){Value v;v.kind=BOO
 std::string BasicInterpreter::Value::Text()const{if(kind==STRING)return string;if(kind==BOOLEAN)return boolean?"True":"False";if(kind==NONE)return "None";std::ostringstream o;o<<number;return o.str();}
 double BasicInterpreter::Value::Number()const{if(kind==NUMBER)return number;if(kind==BOOLEAN)return boolean?1:0;if(kind==STRING)return atof(string.c_str());return 0;}
 bool BasicInterpreter::Value::Truth()const{if(kind==NONE)return false;if(kind==BOOLEAN)return boolean;if(kind==NUMBER)return number!=0;return !string.empty();}
-BasicInterpreter::BasicInterpreter(OutputFn o,InputFn i,GraphicsFn g,SceneFn s,CollisionFn c):output_(o),input_(i),graphics_(g),scene_(s),collision_(c),steps_(0){}
+BasicInterpreter::BasicInterpreter(OutputFn o,InputFn i,GraphicsFn g,SceneFn s,CollisionFn c,PhysicsFn p,GamepadFn gp):output_(o),input_(i),graphics_(g),scene_(s),collision_(c),physics_(p),gamepad_(gp),steps_(0){}
 std::string BasicInterpreter::Trim(const std::string&s)const{size_t a=s.find_first_not_of(" \t\r\n");if(a==std::string::npos)return "";size_t b=s.find_last_not_of(" \t\r\n");return s.substr(a,b-a+1);}
 int BasicInterpreter::Indent(const std::string&s)const{int n=0;while(n<(int)s.size()&&s[n]==' ')++n;return n;}
 void BasicInterpreter::Fail(int n,const std::string&m){std::ostringstream o;o<<"Line "<<(n+1)<<": "<<m;error_=o.str();}
@@ -40,7 +40,12 @@ static std::vector<std::string> SplitCallArgs(const std::string& body){
  if(!part.empty()||!body.empty())out.push_back(part);return out;
 }
 BasicInterpreter::Value BasicInterpreter::Eval(const std::string&e,bool*ok){
- std::string t=Trim(e);
+ std::string t=Trim(e); 
+ if(t.compare(0,7,"button(")==0&&t.size()>8&&t[t.size()-1]==')'){
+  std::vector<std::string>a=SplitCallArgs(t.substr(7,t.size()-8));bool good=false;
+  if(a.size()==1){Value v=Eval(a[0],&good);if(good&&v.kind==Value::STRING&&gamepad_){*ok=true;return Value::Num(gamepad_(v.string));}}
+  *ok=false;return Value();
+ }
  if(t.compare(0,9,"collides(")==0&&t.size()>10&&t[t.size()-1]==')'){
   std::vector<std::string>a=SplitCallArgs(t.substr(9,t.size()-10));
   if(a.size()==2&&collision_){bool x=false,y=false;Value av=Eval(a[0],&x),bv=Eval(a[1],&y);*ok=x&&y&&av.kind==Value::STRING&&bv.kind==Value::STRING;if(*ok)return Value::Bool(collision_(av.string,bv.string));}
@@ -56,6 +61,15 @@ bool BasicInterpreter::ExecuteLine(int&n,int ind){
  if(s.compare(0,3,"if ")==0){size_t c=s.find(':');if(c==std::string::npos){Fail(at,"expected ':'");return false;}bool ok=false;bool cond=Eval(s.substr(3,c-3),&ok).Truth();if(!ok){Fail(at,"invalid if condition");return false;}int b=n;while(b<(int)lines_.size()&&Trim(lines_[b]).empty())++b;if(b==(int)lines_.size()||Indent(lines_[b])<=ind){Fail(at,"expected indented block");return false;}int bi=Indent(lines_[b]);n=b;if(cond){if(!ExecuteBlock(n,bi))return false;}else{while(n<(int)lines_.size()&&(Trim(lines_[n]).empty()||Indent(lines_[n])>ind))++n;}int e=n;while(e<(int)lines_.size()&&Trim(lines_[e]).empty())++e;if(e<(int)lines_.size()&&Indent(lines_[e])==ind&&Trim(lines_[e])=="else:"){n=e+1;int q=n;while(q<(int)lines_.size()&&Trim(lines_[q]).empty())++q;if(q<(int)lines_.size()&&Indent(lines_[q])>ind){int ei=Indent(lines_[q]);n=q;if(!cond){if(!ExecuteBlock(n,ei))return false;}else while(n<(int)lines_.size()&&(Trim(lines_[n]).empty()||Indent(lines_[n])>ind))++n;}}return true;}
  if(s.compare(0,6,"while ")==0){size_t c=s.find(':');if(c==std::string::npos){Fail(at,"expected ':'");return false;}int b=n;while(b<(int)lines_.size()&&(Trim(lines_[b]).empty()||Indent(lines_[b])>ind))++b;if(b==n){Fail(at,"expected indented block");return false;}std::vector<std::string> body(lines_.begin()+n,lines_.begin()+b),old=lines_;int bi=Indent(body[0]);for(int k=0;k<10000;++k){bool ok=false;bool go=Eval(s.substr(6,c-6),&ok).Truth();if(!ok){Fail(at,"invalid while condition");lines_=old;return false;}if(!go)break;lines_=body;int q=0;if(!ExecuteBlock(q,bi)){lines_=old;return false;}if(++steps_>100000){Fail(at,"loop limit reached");lines_=old;return false;}}lines_=old;n=b;return true;}
  if(s.compare(0,4,"for ")==0){size_t in=s.find(" in "),r=s.find("range("),c=s.find(':');if(in==std::string::npos||r==std::string::npos||c==std::string::npos){Fail(at,"use for name in range(n):");return false;}size_t end=s.find(')',r);if(end==std::string::npos){Fail(at,"invalid range");return false;}bool ok=false;int count=(int)Eval(s.substr(r+6,end-r-6),&ok).Number();if(!ok||count<0||count>10000){Fail(at,"range must be 0..10000");return false;}std::string name=Trim(s.substr(4,in-4));int b=n;while(b<(int)lines_.size()&&(Trim(lines_[b]).empty()||Indent(lines_[b])>ind))++b;if(b==n){Fail(at,"expected indented block");return false;}std::vector<std::string> body(lines_.begin()+n,lines_.begin()+b),old=lines_;int bi=Indent(body[0]);for(int k=0;k<count;++k){vars_[name]=Value::Num(k);lines_=body;int q=0;if(!ExecuteBlock(q,bi)){lines_=old;return false;}}lines_=old;n=b;return true;}
+ if(s=="physics_enable()"){std::vector<Value>a;if(!physics_||!physics_("enable",a)){Fail(at,"physics could not be enabled");return false;}return true;}
+ const char* pn[]={"physics_body2d","physics_body3d","physics_push","physics_step","physics_ground"};
+ for(int pi=0;pi<5;++pi){std::string pre=std::string(pn[pi])+"(";if(s.compare(0,pre.size(),pre)==0&&s[s.size()-1]==')'){
+  std::vector<std::string>parts=SplitCallArgs(s.substr(pre.size(),s.size()-pre.size()-1));std::vector<Value>a;
+  for(size_t j=0;j<parts.size();++j){bool good=false;Value v=Eval(parts[j],&good);if(!good){Fail(at,"invalid physics argument");return false;}a.push_back(v);}
+  int need=pi==0?6:(pi==1?8:(pi==2?4:1));
+  if((int)a.size()!=need||(pi<3&&a[0].kind!=Value::STRING)){Fail(at,"wrong physics argument count");return false;}
+  if(!physics_||!physics_(pn[pi],a)){Fail(at,"physics operation failed; call physics_enable() first");return false;}return true;
+ }}
  if(s=="clear_screen()"){if(graphics_)graphics_("clear",std::vector<double>());if(scene_)scene_("clear",std::vector<Value>());return true;}
  const char* sceneNames[]={"visible","hitbox","move","remove"};
  for(int si=0;si<4;++si){
