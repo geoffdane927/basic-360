@@ -66,15 +66,15 @@ static void DrawCube(){
  D3DXMatrixRotationYawPitchRoll(&world,angle,angle*0.7f,0);
  D3DXVECTOR3 eye(0,0,-4),at(0,0,0),up(0,1,0);D3DXMatrixLookAtLH(&view,&eye,&at,&up);D3DXMatrixPerspectiveFovLH(&proj,0.85f,1.5f,0.1f,100);
  dev->SetTransform(D3DTS_WORLD,&world);dev->SetTransform(D3DTS_VIEW,&view);dev->SetTransform(D3DTS_PROJECTION,&proj);
- dev->SetVertexShader(0);dev->SetPixelShader(0);dev->SetFVF(FVF3);dev->SetRenderState(D3DRS_LIGHTING,FALSE);
+ dev->SetVertexShader(0);dev->SetPixelShader(0);dev->SetFVF(FVF3);dev->SetRenderState(D3DRS_LIGHTING,FALSE);dev->SetRenderState(D3DRS_ZENABLE,FALSE);
  float q=cubeScale;V3 p[8]={{-q,-q,-q},{-q,q,-q},{q,q,-q},{q,-q,-q},{-q,-q,q},{-q,q,q},{q,q,q},{q,-q,q}};
  int e[24]={0,1,1,2,2,3,3,0,4,5,5,6,6,7,7,4,0,4,1,5,2,6,3,7};V3 lines[24];for(int i=0;i<24;++i)lines[i]=p[e[i]];
  dev->DrawPrimitiveUP(D3DPT_LINELIST,12,lines,sizeof(V3));
- D3DXMATRIX id;D3DXMatrixIdentity(&id);dev->SetTransform(D3DTS_WORLD,&id);dev->SetTransform(D3DTS_VIEW,&id);dev->SetTransform(D3DTS_PROJECTION,&id);dev->SetViewport(&oldvp);
+ D3DXMATRIX id;D3DXMatrixIdentity(&id);dev->SetTransform(D3DTS_WORLD,&id);dev->SetTransform(D3DTS_VIEW,&id);dev->SetTransform(D3DTS_PROJECTION,&id);dev->SetRenderState(D3DRS_ZENABLE,TRUE);dev->SetViewport(&oldvp);
 }
 static void DrawPreview(){
  Quad(930,360,340,306,RGB(12,18,25));Edge(930,360,340,306,RGB(70,125,170));Text(946,370,"GRAPHICS PREVIEW",RGB(255,210,90));
- for(size_t i=0;i<drawCommands.size();++i){DrawCommand &c=drawCommands[i];double*x=0;
+ for(size_t i=0;i<drawCommands.size();++i){DrawCommand &c=drawCommands[i];
   if(c.name=="rect"){float x=(float)c.a[0],y=(float)c.a[1],w=(float)c.a[2],h=(float)c.a[3];Quad(940+x,400+y,w,h,RGB(65,160,225));}
   else if(c.name=="line"){V2 v[2]={{940+(float)c.a[0],400+(float)c.a[1],0,1,RGB(245,190,70)},{940+(float)c.a[2],400+(float)c.a[3],0,1,RGB(245,190,70)}};dev->SetFVF(FVF2);dev->DrawPrimitiveUP(D3DPT_LINELIST,1,v,sizeof(V2));}
   else if(c.name=="circle"){float x=940+(float)c.a[0],y=400+(float)c.a[1],r=(float)c.a[2];for(int j=0;j<32;++j){float a=j*6.2831853f/32,b=(j+1)*6.2831853f/32;V2 v[2]={{x+cosf(a)*r,y+sinf(a)*r,0,1,RGB(90,220,150)},{x+cosf(b)*r,y+sinf(b)*r,0,1,RGB(90,220,150)}};dev->SetFVF(FVF2);dev->DrawPrimitiveUP(D3DPT_LINELIST,1,v,sizeof(V2));}}
