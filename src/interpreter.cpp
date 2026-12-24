@@ -13,7 +13,7 @@ BasicInterpreter::Value BasicInterpreter::Value::Bool(bool b){Value v;v.kind=BOO
 std::string BasicInterpreter::Value::Text()const{if(kind==STRING)return string;if(kind==BOOLEAN)return boolean?"True":"False";if(kind==NONE)return "None";std::ostringstream o;o<<number;return o.str();}
 double BasicInterpreter::Value::Number()const{if(kind==NUMBER)return number;if(kind==BOOLEAN)return boolean?1:0;if(kind==STRING)return atof(string.c_str());return 0;}
 bool BasicInterpreter::Value::Truth()const{if(kind==NONE)return false;if(kind==BOOLEAN)return boolean;if(kind==NUMBER)return number!=0;return !string.empty();}
-BasicInterpreter::BasicInterpreter(OutputFn o,InputFn i):output_(o),input_(i),steps_(0){}
+BasicInterpreter::BasicInterpreter(OutputFn o,InputFn i,GraphicsFn g):output_(o),input_(i),graphics_(g),steps_(0){}
 std::string BasicInterpreter::Trim(const std::string&s)const{size_t a=s.find_first_not_of(" \t\r\n");if(a==std::string::npos)return "";size_t b=s.find_last_not_of(" \t\r\n");return s.substr(a,b-a+1);}
 int BasicInterpreter::Indent(const std::string&s)const{int n=0;while(n<(int)s.size()&&s[n]==' ')++n;return n;}
 void BasicInterpreter::Fail(int n,const std::string&m){std::ostringstream o;o<<"Line "<<(n+1)<<": "<<m;error_=o.str();}
@@ -43,6 +43,17 @@ bool BasicInterpreter::ExecuteLine(int&n,int ind){
  if(s.compare(0,3,"if ")==0){size_t c=s.find(':');if(c==std::string::npos){Fail(at,"expected ':'");return false;}bool ok=false;bool cond=Eval(s.substr(3,c-3),&ok).Truth();if(!ok){Fail(at,"invalid if condition");return false;}int b=n;while(b<(int)lines_.size()&&Trim(lines_[b]).empty())++b;if(b==(int)lines_.size()||Indent(lines_[b])<=ind){Fail(at,"expected indented block");return false;}int bi=Indent(lines_[b]);n=b;if(cond){if(!ExecuteBlock(n,bi))return false;}else{while(n<(int)lines_.size()&&(Trim(lines_[n]).empty()||Indent(lines_[n])>ind))++n;}int e=n;while(e<(int)lines_.size()&&Trim(lines_[e]).empty())++e;if(e<(int)lines_.size()&&Indent(lines_[e])==ind&&Trim(lines_[e])=="else:"){n=e+1;int q=n;while(q<(int)lines_.size()&&Trim(lines_[q]).empty())++q;if(q<(int)lines_.size()&&Indent(lines_[q])>ind){int ei=Indent(lines_[q]);n=q;if(!cond){if(!ExecuteBlock(n,ei))return false;}else while(n<(int)lines_.size()&&(Trim(lines_[n]).empty()||Indent(lines_[n])>ind))++n;}}return true;}
  if(s.compare(0,6,"while ")==0){size_t c=s.find(':');if(c==std::string::npos){Fail(at,"expected ':'");return false;}int b=n;while(b<(int)lines_.size()&&(Trim(lines_[b]).empty()||Indent(lines_[b])>ind))++b;if(b==n){Fail(at,"expected indented block");return false;}std::vector<std::string> body(lines_.begin()+n,lines_.begin()+b),old=lines_;int bi=Indent(body[0]);for(int k=0;k<10000;++k){bool ok=false;bool go=Eval(s.substr(6,c-6),&ok).Truth();if(!ok){Fail(at,"invalid while condition");lines_=old;return false;}if(!go)break;lines_=body;int q=0;if(!ExecuteBlock(q,bi)){lines_=old;return false;}if(++steps_>100000){Fail(at,"loop limit reached");lines_=old;return false;}}lines_=old;n=b;return true;}
  if(s.compare(0,4,"for ")==0){size_t in=s.find(" in "),r=s.find("range("),c=s.find(':');if(in==std::string::npos||r==std::string::npos||c==std::string::npos){Fail(at,"use for name in range(n):");return false;}size_t end=s.find(')',r);if(end==std::string::npos){Fail(at,"invalid range");return false;}bool ok=false;int count=(int)Eval(s.substr(r+6,end-r-6),&ok).Number();if(!ok||count<0||count>10000){Fail(at,"range must be 0..10000");return false;}std::string name=Trim(s.substr(4,in-4));int b=n;while(b<(int)lines_.size()&&(Trim(lines_[b]).empty()||Indent(lines_[b])>ind))++b;if(b==n){Fail(at,"expected indented block");return false;}std::vector<std::string> body(lines_.begin()+n,lines_.begin()+b),old=lines_;int bi=Indent(body[0]);for(int k=0;k<count;++k){vars_[name]=Value::Num(k);lines_=body;int q=0;if(!ExecuteBlock(q,bi)){lines_=old;return false;}}lines_=old;n=b;return true;}
+ if(s=="clear_screen()"){if(graphics_)graphics_("clear",std::vector<double>());return true;}
+ const char* drawNames[]={"rect","line","circle","cube"};
+ for(int gi=0;gi<4;++gi){
+  std::string prefix=std::string(drawNames[gi])+"(";
+  if(s.compare(0,prefix.size(),prefix)==0&&s[s.size()-1]==')'){
+   std::vector<double> args;std::string body=s.substr(prefix.size(),s.size()-prefix.size()-1);std::stringstream parts(body);std::string part;
+   while(std::getline(parts,part,',')){bool good=false;Value v=Eval(part,&good);if(!good){Fail(at,"graphics arguments must be numeric expressions");return false;}args.push_back(v.Number());}
+   int need=gi==0?4:(gi==1?4:(gi==2?3:1));if((int)args.size()!=need){Fail(at,"wrong number of graphics arguments");return false;}
+   if(graphics_)graphics_(drawNames[gi],args);return true;
+  }
+ }
  if(s.compare(0,6,"print(")==0&&s[s.size()-1]==')'){bool ok=false;Value v=Eval(s.substr(6,s.size()-7),&ok);if(!ok){Fail(at,"invalid print expression");return false;}output_(v.Text(),false);return true;}
  if(s.compare(0,6,"input(")==0&&s[s.size()-1]==')'){bool ok=false;Value v=Eval(s.substr(6,s.size()-7),&ok);if(!ok){Fail(at,"invalid input prompt");return false;}vars_["_input"]=Value::Str(input_(v.Text()));return true;}
  if(s.compare(0,6,"sleep(")==0&&s[s.size()-1]==')'){bool ok=false;int ms=(int)Eval(s.substr(6,s.size()-7),&ok).Number();if(!ok||ms<0||ms>60000){Fail(at,"sleep expects 0..60000");return false;}Sleep(ms);return true;}
