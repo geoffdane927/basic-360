@@ -1,10 +1,17 @@
-# BASIC-360 graphics demo
-print("Drawing a little scene...")
+# BASIC-360 3D collision demo
+print("Approaching the wall...")
 
-clear_screen()
-rect(18, 18, 110, 60)
-line(0, 0, 260, 210)
-circle(170, 110, 34)
-cube(1.1)
+visible("player", 0, 0, 0, 1, 1, 1)
+hitbox("wall", 3, 0, 0, 1, 3, 5)
 
-print("Look at the graphics preview!")
+step = 0
+while step < 5:
+    move("player", 1, 0, 0)
+    if collides("player", "wall"):
+        print("Collision! The player reached the wall.")
+        step = 5
+    else:
+        print("Moving...")
+        step = step + 1
+
+print("Demo complete.")
