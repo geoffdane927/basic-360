@@ -8,13 +8,13 @@ Numbers, quoted strings, booleans (`True` and `False`), and `None` are supported
 
 ```python
 lives = 3
-player = "Player 1"
+player_name = "Player 1"
 ```
 
 ## Output and input
 
 ```python
-print("Score: " + player)
+print("Score: " + player_name)
 name = input("Name? ")
 ```
 
@@ -41,25 +41,39 @@ while lives > 0:
 
 Arithmetic: `+ - * / %`; comparisons: `== != < > <= >=`; logic: `and or not`. Parentheses group expressions. Plus also joins strings.
 
-## Graphics
+## 3D objects and collisions
 
-Graphics commands draw into the IDE's live preview. The preview is cleared at the start of each run.
+The scene is a collection of named axis-aligned boxes. Positions are each object's center. Width, height, and depth must be positive.
 
-- `clear_screen()`: clear the drawing.
-- `rect(x, y, width, height)`: draw a filled rectangle.
-- `line(x1, y1, x2, y2)`: draw a line.
-- `circle(x, y, radius)`: draw an outline circle.
-- `cube(size)`: show a rotating 3D wireframe cube; size is clamped to a small safe range.
+- `visible(name, x, y, z, width, height, depth)`: create a wireframe box that is also collidable.
+- `hitbox(name, x, y, z, width, height, depth)`: create an invisible collision box.
+- `move(name, dx, dy, dz)`: move an object by an offset.
+- `remove(name)`: delete an object.
+- `collides(name_a, name_b)`: expression returning `True` if the boxes overlap; usable in `if` and `while` conditions.
 
-The 2D preview uses a simple 320-by-260-style coordinate area. Shapes are currently drawn with built-in preview colors; there is no user-selectable color API yet.
+Names are strings. Object names must be unique. There is a 128-object scene limit. Visible objects and hitboxes both take part in collision checks. `clear_screen()` clears the scene as well as the 2D drawing layer.
 
 ```python
-clear_screen()
-rect(20, 20, 100, 60)
-line(0, 0, 220, 160)
-circle(160, 100, 35)
-cube(1.0)
+visible("player", 0, 0, 0, 1, 1, 1)
+hitbox("wall", 3, 0, 0, 1, 3, 5)
+
+while True:
+    move("player", 0.1, 0, 0)
+    if collides("player", "wall"):
+        print("Collision!")
+        remove("player")
+        pass
 ```
+
+Collision uses axis-aligned bounding boxes (AABB). It is not mesh collision and does not automatically stop or bounce objects. The language does not yet have physics, gravity, rotation, velocity, or per-frame gamepad input.
+
+## 2D graphics
+
+- `clear_screen()`: clear 2D drawing commands and the 3D scene.
+- `rect(x, y, width, height)`: filled rectangle.
+- `line(x1, y1, x2, y2)`: line.
+- `circle(x, y, radius)`: outline circle.
+- `cube(size)`: compatibility helper that adds a visible box at the origin.
 
 ## Other built-ins
 
