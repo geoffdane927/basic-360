@@ -16,6 +16,6 @@ public:
  const Body& Get(int i) const { return bodies_[i]; }
  const std::string& Error() const { return error_; }
 private:
- std::vector<Body> bodies_; float ground_; std::string error_;
+ std::vector<Body> bodies_; float ground_; bool groundSet_; std::string error_;
  int Find(const std::string&) const;
 };
