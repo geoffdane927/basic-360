@@ -66,6 +66,7 @@ bool BasicInterpreter::ExecuteLine(int&n,int ind){
    for(size_t j=0;j<parts.size();++j){bool good=false;Value v=Eval(parts[j],&good);if(!good){Fail(at,"invalid scene argument");return false;}args.push_back(v);}
    int expected=si<2?7:(si==2?4:1);
    if((int)args.size()!=expected||args[0].kind!=Value::STRING){Fail(at,"visible/hitbox need name,x,y,z,width,height,depth; move needs name,dx,dy,dz");return false;}
+   for(size_t j=1;j<args.size();++j)if(args[j].kind!=Value::NUMBER){Fail(at,"scene coordinates and dimensions must be numbers");return false;}
    if(!scene_||!scene_(sceneNames[si],args)){Fail(at,"scene operation failed (check object name and dimensions)");return false;}
    return true;
   }
