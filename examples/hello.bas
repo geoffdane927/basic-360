@@ -1,8 +1,10 @@
-# First BASIC-360 program
-name = input("What is your name? ")
-print("Hello, " + name + "!")
+# BASIC-360 graphics demo
+print("Drawing a little scene...")
 
-for i in range(5):
-    print(i)
+clear_screen()
+rect(18, 18, 110, 60)
+line(0, 0, 260, 210)
+circle(170, 110, 34)
+cube(1.1)
 
-print("That's all!")
+print("Look at the graphics preview!")
