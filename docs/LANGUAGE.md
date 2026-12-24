@@ -62,7 +62,7 @@ while True:
     if collides("player", "wall"):
         print("Collision!")
         remove("player")
-        pass
+        step = step + 1
 ```
 
 Collision uses axis-aligned bounding boxes (AABB). It is not mesh collision and does not automatically stop or bounce objects. The language does not yet have physics, gravity, rotation, velocity, or per-frame gamepad input.
