@@ -53,7 +53,7 @@ Collision only reports overlap; it does not automatically stop movement.
 
 ## Optional manual physics for 2D and 3D
 
-Physics is opt-in. Call physics_enable() before creating physics bodies. The PhysicsWorld is allocated only when that statement executes. Text-only programs and programs using only ordinary 2D drawing or ordinary 3D scene boxes do not allocate or step the physics world.
+Physics is opt-in. Call physics_enable() before creating physics bodies. The physics implementation is part of the XEX, but its PhysicsWorld object is allocated only when that statement executes. Text-only programs and programs using only ordinary 2D drawing or ordinary 3D scene boxes do not allocate or step a physics world.
 
 The same simple physics module supports both 2D rectangle bodies and 3D box bodies. It uses position-and-velocity integration, not Verlet integration. Bodies have mass, velocity, gravity, and fixed drag/resistance. physics_push() changes velocity according to force divided by mass. Airborne bodies accelerate under gravity. Ground contact clamps the body to the floor and cancels velocity into it. Physics is never automatic: your program must call physics_step(seconds).
 
@@ -79,7 +79,7 @@ while True:
 
 ## 2D drawing and utilities
 
-- clear_screen(): clear 2D drawing commands and the 3D scene.
+- clear_screen(): clear 2D drawing commands, the 3D scene, and any active physics world.
 - rect(x, y, width, height): filled rectangle.
 - line(x1, y1, x2, y2): line.
 - circle(x, y, radius): outline circle (2D preview only).
