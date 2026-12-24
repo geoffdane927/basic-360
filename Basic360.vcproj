@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="Windows-1252"?>
+<VisualStudioProject ProjectType="Visual C++" Version="9.00" Name="Basic360" ProjectGUID="{4E8E930B-6E9B-4D0A-9B44-9DCE11A36001}" RootNamespace="Basic360" Keyword="Xbox360Proj" TargetFrameworkVersion="0">
+ <Platforms><Platform Name="Xbox 360"/></Platforms>
+ <Configurations>
+  <Configuration Name="Release|Xbox 360" OutputDirectory="$(SolutionDir)$(ConfigurationName)" IntermediateDirectory="$(ConfigurationName)\obj" ConfigurationType="1" CharacterSet="1">
+   <Tool Name="VCCLCompilerTool" Optimization="2" AdditionalIncludeDirectories="src" PreprocessorDefinitions="NDEBUG;_CONSOLE;_XBOX;_XBOX_VER=200" RuntimeLibrary="0" UsePrecompiledHeader="0" WarningLevel="3"/>
+   <Tool Name="VCLinkerTool" AdditionalDependencies="d3d9.lib;d3dx9.lib;xapilib.lib;xboxkrnl.lib" OutputFile="$(OutDir)default.xex" SubSystem="1" GenerateDebugInformation="true"/>
+  </Configuration>
+  <Configuration Name="Debug|Xbox 360" OutputDirectory="$(SolutionDir)$(ConfigurationName)" IntermediateDirectory="$(ConfigurationName)\obj" ConfigurationType="1" CharacterSet="1">
+   <Tool Name="VCCLCompilerTool" Optimization="0" AdditionalIncludeDirectories="src" PreprocessorDefinitions="_DEBUG;_CONSOLE;_XBOX;_XBOX_VER=200" RuntimeLibrary="1" UsePrecompiledHeader="0" WarningLevel="3"/>
+   <Tool Name="VCLinkerTool" AdditionalDependencies="d3d9.lib;d3dx9.lib;xapilib.lib;xboxkrnl.lib" OutputFile="$(OutDir)default.xex" SubSystem="1" GenerateDebugInformation="true"/>
+  </Configuration>
+ </Configurations>
+ <Files>
+  <Filter Name="Source Files" Filter="cpp;c"><File RelativePath="src\main.cpp"/><File RelativePath="src\interpreter.cpp"/></Filter>
+  <Filter Name="Header Files" Filter="h;hpp"><File RelativePath="src\interpreter.h"/></Filter>
+ </Files><Globals/>
+</VisualStudioProject>

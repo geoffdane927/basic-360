@@ -1,0 +1,23 @@
+#pragma once
+#include <string>
+#include <vector>
+#include <map>
+class BasicInterpreter {
+public:
+ struct Value {
+  enum Kind { NUMBER, STRING, BOOLEAN, NONE } kind;
+  double number; std::string string; bool boolean;
+  Value():kind(NONE),number(0),boolean(false){}
+  static Value Num(double n); static Value Str(const std::string& s); static Value Bool(bool b);
+  std::string Text() const; double Number() const; bool Truth() const;
+ };
+ typedef std::string (*OutputFn)(const std::string&,bool);
+ typedef std::string (*InputFn)(const std::string&);
+ BasicInterpreter(OutputFn o,InputFn i); bool Run(const std::string& source);
+ const std::string& Error() const{return error_;}
+private:
+ OutputFn output_; InputFn input_; std::map<std::string,Value> vars_;
+ std::vector<std::string> lines_; std::string error_; int steps_;
+ int Indent(const std::string&) const; std::string Trim(const std::string&) const;
+ bool ExecuteBlock(int&,int); bool ExecuteLine(int&,int); Value Eval(const std::string&,bool*); void Fail(int,const std::string&);
+};

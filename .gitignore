@@ -1,0 +1,11 @@
+Debug/
+Release/
+*.obj
+*.pdb
+*.ilk
+*.idb
+*.suo
+*.user
+*.sdf
+*.opensdf
+default.xex
