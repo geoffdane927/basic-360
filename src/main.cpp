@@ -32,7 +32,7 @@ static std::vector<std::string> projectFiles;
 static void PumpInput(); static void Render();
 struct DrawCommand { std::string name; std::vector<double> a; };
 static std::vector<DrawCommand> drawCommands; static Renderer3D sceneRenderer; static PhysicsWorld* physicsWorld=0; static std::map<std::string,D3DXVECTOR3> physicsPrevious;
-static void Graphics(const std::string& name,const std::vector<double>& a){if(name=="clear"){drawCommands.clear();sceneRenderer.Clear();}else if(name=="cube"){float q=(float)a[0];if(q<0.1f)q=0.1f;if(q>3.0f)q=3.0f;sceneRenderer.AddVisible("__cube",0,0,0,q*2,q*2,q*2);}else{DrawCommand c;c.name=name;c.a=a;drawCommands.push_back(c);if(drawCommands.size()>100)drawCommands.erase(drawCommands.begin(),drawCommands.begin()+drawCommands.size()-100);}}
+static void Graphics(const std::string& name,const std::vector<double>& a){if(name=="clear"){drawCommands.clear();sceneRenderer.Clear();if(physicsWorld){delete physicsWorld;physicsWorld=0;}physicsPrevious.clear();}else if(name=="cube"){float q=(float)a[0];if(q<0.1f)q=0.1f;if(q>3.0f)q=3.0f;sceneRenderer.AddVisible("__cube",0,0,0,q*2,q*2,q*2);}else{DrawCommand c;c.name=name;c.a=a;drawCommands.push_back(c);if(drawCommands.size()>100)drawCommands.erase(drawCommands.begin(),drawCommands.begin()+drawCommands.size()-100);}}
 static bool Scene(const std::string& op,const std::vector<BasicInterpreter::Value>& a){
  if(op=="clear"){sceneRenderer.Clear();return true;}
  if(op=="visible"||op=="hitbox")return op=="visible"?
@@ -115,7 +115,7 @@ static void DrawPreview(){
 }
 static void DrawDocs(){
  if(!docsOpen)return;
- Quad(930,48,340,292,RGB(27,33,43));Edge(930,48,340,292,RGB(70,125,170));
+ Quad(930,48,340,340,RGB(27,33,43));Edge(930,48,340,340,RGB(70,125,170));
  Text(948,60,"LANGUAGE REFERENCE",RGB(255,210,90),300);
  Text(948,94,"Variables / output",RGB(115,200,255));
  Text(948,118,"score = 10   print(score)",RGB(225,230,238));
@@ -125,7 +125,7 @@ static void DrawDocs(){
  Text(948,240,"3D scene",RGB(115,200,255));
  Text(948,264,"visible(name,x,y,z,w,h,d)",RGB(225,230,238));
  Text(948,288,"hitbox(...)  move(name,dx,dy,dz)",RGB(225,230,238));
- Text(948,312,"collides(a,b)  remove(name)",RGB(225,230,238));
+ Text(948,312,"collides(a,b)  remove(name)",RGB(225,230,238));\n Text(948,342,"Input: button(\"A\") / button(\"LX\")",RGB(115,200,255));\n Text(948,366,"Physics: physics_enable(); physics_step(dt)",RGB(225,230,238));
 }
 static void Render(){
  if(!dev)return;dev->Clear(0,0,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,RGB(15,19,26),1,0);
