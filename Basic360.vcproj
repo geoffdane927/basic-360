@@ -12,7 +12,7 @@
   </Configuration>
  </Configurations>
  <Files>
-  <Filter Name="Source Files" Filter="cpp;c"><File RelativePath="src\main.cpp"/><File RelativePath="src\interpreter.cpp"/></Filter>
-  <Filter Name="Header Files" Filter="h;hpp"><File RelativePath="src\interpreter.h"/></Filter>
+  <Filter Name="Source Files" Filter="cpp;c"><File RelativePath="src\main.cpp"/><File RelativePath="src\interpreter.cpp"/><File RelativePath="src\renderer.cpp"/></Filter>
+  <Filter Name="Header Files" Filter="h;hpp"><File RelativePath="src\interpreter.h"/><File RelativePath="src\renderer.h"/></Filter>
  </Files><Globals/>
 </VisualStudioProject>
