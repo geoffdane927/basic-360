@@ -57,11 +57,13 @@ Names are strings. Object names must be unique. There is a 128-object scene limi
 visible("player", 0, 0, 0, 1, 1, 1)
 hitbox("wall", 3, 0, 0, 1, 3, 5)
 
-while True:
-    move("player", 0.1, 0, 0)
+step = 0
+while step < 5:
+    move("player", 1, 0, 0)
     if collides("player", "wall"):
         print("Collision!")
-        remove("player")
+        step = 5
+    else:
         step = step + 1
 ```
 
