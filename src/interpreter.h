@@ -13,10 +13,11 @@ public:
  };
  typedef std::string (*OutputFn)(const std::string&,bool);
  typedef std::string (*InputFn)(const std::string&);
- BasicInterpreter(OutputFn o,InputFn i); bool Run(const std::string& source);
+ typedef void (*GraphicsFn)(const std::string&,const std::vector<double>&);
+ BasicInterpreter(OutputFn o,InputFn i,GraphicsFn g=0); bool Run(const std::string& source);
  const std::string& Error() const{return error_;}
 private:
- OutputFn output_; InputFn input_; std::map<std::string,Value> vars_;
+ OutputFn output_; InputFn input_; GraphicsFn graphics_; std::map<std::string,Value> vars_;
  std::vector<std::string> lines_; std::string error_; int steps_;
  int Indent(const std::string&) const; std::string Trim(const std::string&) const;
  bool ExecuteBlock(int&,int); bool ExecuteLine(int&,int); Value Eval(const std::string&,bool*); void Fail(int,const std::string&);
