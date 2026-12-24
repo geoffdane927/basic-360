@@ -144,7 +144,7 @@ static void Render(){
  }dev->Present(0,0,0,0);
 }
 static void Run(){
- std::string src;for(size_t i=0;i<code.size();++i)src+=code[i]+"\n";consoleLines.clear();drawCommands.clear();sceneRenderer.Clear();runMode=true;focus=2;
+ std::string src;for(size_t i=0;i<code.size();++i)src+=code[i]+"\n";consoleLines.clear();drawCommands.clear();sceneRenderer.Clear();if(physicsWorld){delete physicsWorld;physicsWorld=0;}physicsPrevious.clear();runMode=true;focus=2;
  BasicInterpreter vm(Output,Input,Graphics,Scene,Collision,Physics,Gamepad);if(!vm.Run(src))AddConsole("ERROR: "+vm.Error());AddConsole("=== program finished ===");status="Finished - F5 runs again; F1 toggles docs";
 }
 static void Activate(){if(focus==0){filename=selectedFile==0?"Hdd1:\\Basic360\\untitled.bas":"Hdd1:\\Basic360\\hello.bas";Load();}else if(focus==1){status="Editor focused - type code";}else if(focus==2){runMode=!runMode;status=runMode?"Graphics preview active":"Graphics preview paused";}else{consoleOpen=!consoleOpen;status=consoleOpen?"Console shown":"Console hidden";}}
