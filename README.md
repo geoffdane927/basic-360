@@ -25,7 +25,7 @@ The interpreter is intentionally small and beginner-friendly: numbers, strings, 
 
 Open Basic360.sln in Visual Studio 2010 with the Xbox 360 XDK installed. Select Release | Xbox 360 and build. The output is default.xex.
 
-The XEX uses a Direct3D 9 text console, with a Nano-inspired editor, status bar, command prompt, and help screen. Connect a USB keyboard before launching. Controller navigation is also provided as a fallback.
+The XEX uses a Direct3D 9 text interface with a Nano-inspired editor, status bar, output view, and help screen. Keyboard events are read through the Xbox 360 XDK XInput keystroke API. The exact USB-keyboard behavior still needs to be verified on the target console and XDK; this is not yet hardware-tested.
 
 ## Editor keys
 
