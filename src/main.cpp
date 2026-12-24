@@ -82,7 +82,7 @@ static void DrawPreview(){
  if(cubeRequested)DrawCube();else Text(946,635,"Run a script with cube(1) for 3D",RGB(125,145,165));
 }
 static void DrawDocs(){
- if(!docsOpen)return;Quad(930,48,340,516,RGB(27,33,43));Edge(930,48,340,516,RGB(70,125,170));
+ if(!docsOpen)return;Quad(930,48,340,292,RGB(27,33,43));Edge(930,48,340,292,RGB(70,125,170));
  Text(948,60,"LANGUAGE REFERENCE",RGB(255,210,90),300);
  Text(948,94,"Variables",RGB(115,200,255));Text(948,118,"score = 10",RGB(225,230,238));Text(948,142,"name = \"Player\"",RGB(225,230,238));
  Text(948,180,"Output / input",RGB(115,200,255));Text(948,204,"print(\"Hello\")",RGB(225,230,238));Text(948,228,"name = input(\"Name? \")",RGB(225,230,238));
@@ -98,7 +98,7 @@ static void Render(){
   for(int i=0;i<23&&top+i<(int)code.size();++i){int y=86+i*23;if(top+i==cy)Quad(188,y-2,720,22,RGB(35,48,64));char n[16];sprintf(n,"%03d",top+i+1);Text(194,y,n,RGB(90,115,140));Text(244,y,code[top+i],RGB(225,230,238),680);}
   if(focus==1&&!runMode)Text(244+cx*10,86+(cy-top)*23,"_",RGB(255,210,90));
   if(consoleOpen){Quad(178,574,742,93,RGB(13,17,23));Text(194,582,"OUTPUT / CONSOLE",RGB(255,210,90));int st=(int)consoleLines.size()-3;if(st<0)st=0;for(int i=st;i<(int)consoleLines.size();++i)Text(194,606+(i-st)*19,consoleLines[i],RGB(205,220,230));}
-  Quad(930,42,350,625,RGB(22,28,37));DrawDocs();
+  Quad(930,42,350,625,RGB(22,28,37));DrawPreview();DrawDocs();
   if(waiting){Quad(330,300,620,90,RGB(40,49,63));Edge(330,300,620,90,RGB(100,170,220));Text(350,318,prompt,RGB(255,255,255),580);Text(350,350,inputText+"_",RGB(255,210,90),580);}
   
   Quad(0,667,1280,53,RGB(29,39,52));Text(14,678,"F1 Docs   F2 Save   F3 Open   F5 Run   Ctrl+S Save   Ctrl+Q Quit",RGB(145,190,225));Text(14,699,status,RGB(255,210,90));
