@@ -8,26 +8,129 @@
 #include <cstdio>
 #include <cstring>
 #include <sstream>
+#include <cmath>
 #include "interpreter.h"
 #pragma comment(lib,"d3d9.lib")
 #pragma comment(lib,"d3dx9.lib")
 #pragma comment(lib,"xapilib.lib")
-static IDirect3D9* d3d=0;static IDirect3DDevice9* dev=0;static ID3DXFont* font=0;
-static std::vector<std::string> buffer,outputBuffer;static std::string filename="Hdd1:\\Basic360\\untitled.bas";
-static int cx=0,cy=0,top=0;static bool alive=true,outputMode=false,dirty=false,waiting=false,ctrlDown=false;
-static std::string status="F1 Help  F2 Save  F3 Open  F5 Run  Ctrl+Q Quit",prompt,inputText;
+
+static IDirect3D9* d3d=0; static IDirect3DDevice9* dev=0; static ID3DXFont* font=0;
+static std::vector<std::string> code, consoleLines;
+static std::string filename="Hdd1:\\Basic360\\untitled.bas", status="Ready";
+static int cx=0,cy=0,top=0,focus=1,selectedFile=0;
+static bool alive=true,dirty=false,docsOpen=true,consoleOpen=true,runMode=false,waiting=false,ctrlDown=false;
+static std::string prompt,inputText;
+static DWORD lastButtons=0;
+struct V2 { float x,y,z,rhw; DWORD color; };
+static const DWORD FVF2=D3DFVF_XYZRHW|D3DFVF_DIFFUSE;
+struct V3 { float x,y,z; };
+static const DWORD FVF3=D3DFVF_XYZ;
+static std::vector<std::string> projectFiles;
 static void PumpInput();
-static void Add(const std::string&s){if(s.empty())return;std::istringstream in(s);std::string l;while(std::getline(in,l))outputBuffer.push_back(l);if(outputBuffer.size()>200)outputBuffer.erase(outputBuffer.begin(),outputBuffer.begin()+outputBuffer.size()-200);}
-static std::string Output(const std::string&s,bool clear){if(clear){outputBuffer.clear();return "";}Add(s);return "";}
-static std::string Input(const std::string&p){prompt=p;inputText.clear();waiting=true;while(waiting&&alive){PumpInput();Sleep(15);}return inputText;}
-static void Text(int x,int y,const std::string&s,DWORD color){if(!font)return;std::wstring w;for(size_t i=0;i<s.size();++i)w+=(unsigned char)s[i]<128?(wchar_t)(unsigned char)s[i]:L'?';RECT r={x,y,1270,y+22};font->DrawTextW(0,w.c_str(),-1,&r,DT_NOCLIP,color);}
-static void Render(){if(!dev)return;dev->Clear(0,0,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,D3DCOLOR_XRGB(18,20,24),1,0);if(SUCCEEDED(dev->BeginScene())){Text(14,8," BASIC-360  |  Python-shaped BASIC for Xbox 360",D3DCOLOR_XRGB(255,210,80));Text(14,32,"[ "+filename+(dirty?" *":"")+" ]",D3DCOLOR_XRGB(130,200,255));if(outputMode){int st=(int)outputBuffer.size()-27;if(st<0)st=0;for(int i=st;i<(int)outputBuffer.size();++i)Text(18,62+(i-st)*22,outputBuffer[i],D3DCOLOR_XRGB(220,225,230));if(waiting)Text(18,650,prompt+inputText+"_",D3DCOLOR_XRGB(255,255,255));Text(14,690,"OUTPUT  |  Esc: editor",D3DCOLOR_XRGB(255,210,80));}else{for(int i=0;i<27&&top+i<(int)buffer.size();++i){char n[16];sprintf(n,"%03d ",top+i+1);Text(14,62+i*22,n,D3DCOLOR_XRGB(100,120,140));Text(62,62+i*22,buffer[top+i],D3DCOLOR_XRGB(220,225,230));}Text(62,62+(cy-top)*22,std::string(cx+1,' ')+"_",D3DCOLOR_XRGB(255,210,80));Text(14,660,"Ctrl+S Save  Ctrl+O Open  Ctrl+N New  Ctrl+Q Quit  F1 Help  F5 Run",D3DCOLOR_XRGB(130,200,255));}Text(14,690,status,D3DCOLOR_XRGB(255,210,80));dev->EndScene();}dev->Present(0,0,0,0);}
-static void Save(){FILE*f=fopen(filename.c_str(),"wb");if(!f){status="SAVE FAILED - check path";return;}for(size_t i=0;i<buffer.size();++i){fwrite(buffer[i].c_str(),1,buffer[i].size(),f);fwrite("\r\n",1,2,f);}fclose(f);dirty=false;status="Saved "+filename;}
-static void Load(){FILE*f=fopen(filename.c_str(),"rb");if(!f){status="File not found: "+filename;return;}buffer.clear();char b[512];while(fgets(b,sizeof(b),f)){std::string s=b;while(!s.empty()&&(s[s.size()-1]=='\n'||s[s.size()-1]=='\r'))s.erase(s.size()-1);buffer.push_back(s);}fclose(f);cx=cy=top=0;dirty=false;status="Loaded "+filename;}
-static void Help(){outputMode=true;outputBuffer.clear();Add("BASIC-360 QUICK HELP");Add("Python-like syntax, tiny BASIC runtime.");Add("");Add("name = input(\"Name? \")");Add("print(\"Hello \" + name)");Add("if score >= 10:");Add("    print(\"You win\")");Add("else:");Add("    print(\"Try again\")");Add("for i in range(5):");Add("    print(i)");Add("while count < 10:");Add("    count = count + 1");Add("");Add("Operators: + - * / % == != < > <= >= and or not");Add("Built-ins: print(), input(), sleep(), clear()");Add("Comments start with #. Indent with spaces.");Add("F5 run | F2 save | F3 open | Esc editor");}
-static void Run(){std::string src;for(size_t i=0;i<buffer.size();++i)src+=buffer[i]+"\n";outputBuffer.clear();outputMode=true;BasicInterpreter vm(Output,Input);if(!vm.Run(src))Add("ERROR: "+vm.Error());Add("");Add("=== program finished ===");status="Program finished - Esc returns to editor";}
-static void Insert(char c){while(cy>=(int)buffer.size())buffer.push_back("");std::string&s=buffer[cy];if(cx>(int)s.size())cx=(int)s.size();s.insert(s.begin()+cx,c);++cx;dirty=true;}
-static void Back(){if(cy>=(int)buffer.size())return;if(cx>0){buffer[cy].erase(cx-1,1);--cx;}else if(cy>0){cx=(int)buffer[cy-1].size();buffer[cy-1]+=buffer[cy];buffer.erase(buffer.begin()+cy);--cy;}dirty=true;}
-static void Newline(){while(cy>=(int)buffer.size())buffer.push_back("");std::string tail=buffer[cy].substr(cx);buffer[cy].erase(cx);buffer.insert(buffer.begin()+cy+1,tail);++cy;cx=0;dirty=true;}
-static void PumpInput(){for(DWORD p=0;p<4;++p){XINPUT_KEYSTROKE k;while(XInputGetKeystroke(p,0,&k)==ERROR_SUCCESS){WORD v=k.VirtualKey;if(v==VK_CONTROL){ctrlDown=(k.Flags&XINPUT_KEYSTROKE_KEYDOWN)!=0;continue;}if(!(k.Flags&XINPUT_KEYSTROKE_KEYDOWN))continue;bool ctrl=ctrlDown;if(waiting){if(v==VK_RETURN)waiting=false;else if(v==VK_BACK&&!inputText.empty())inputText.erase(inputText.size()-1);else if(k.Unicode>=32&&k.Unicode<127)inputText+=(char)k.Unicode;continue;}if(v==VK_ESCAPE){outputMode=false;continue;}if(outputMode)continue;if(ctrl&&v=='S'){Save();continue;}if(ctrl&&v=='O'){Load();continue;}if(ctrl&&v=='N'){buffer.clear();cx=cy=top=0;dirty=false;continue;}if(ctrl&&v=='Q'){alive=false;continue;}if(v==VK_F1){Help();continue;}if(v==VK_F2){Save();continue;}if(v==VK_F3){Load();continue;}if(v==VK_F5){Run();continue;}if(v==VK_LEFT){if(cx>0)--cx;else if(cy>0){--cy;cx=(int)buffer[cy].size();}}else if(v==VK_RIGHT){if(cy<(int)buffer.size()&&cx<(int)buffer[cy].size())++cx;else if(cy+1<(int)buffer.size()){++cy;cx=0;}}else if(v==VK_UP){if(cy>0)--cy;if(cx>(int)buffer[cy].size())cx=(int)buffer[cy].size();}else if(v==VK_DOWN){if(cy+1<(int)buffer.size())++cy;if(cx>(int)buffer[cy].size())cx=(int)buffer[cy].size();}else if(v==VK_BACK)Back();else if(v==VK_RETURN)Newline();else if(v==VK_TAB){for(int i=0;i<4;++i)Insert(' ');}else if(k.Unicode>=32&&k.Unicode<127)Insert((char)k.Unicode);if(cy<top)top=cy;if(cy>=top+27)top=cy-26;}}}
-int main(){_mkdir("Hdd1:\\Basic360");buffer.push_back("# Welcome to BASIC-360");buffer.push_back("print(\"Hello from Xbox 360!\")");buffer.push_back("");d3d=Direct3DCreate9(D3D_SDK_VERSION);if(!d3d)return 0;D3DPRESENT_PARAMETERS pp;ZeroMemory(&pp,sizeof(pp));pp.BackBufferWidth=1280;pp.BackBufferHeight=720;pp.BackBufferFormat=D3DFMT_X8R8G8B8;pp.BackBufferCount=1;pp.SwapEffect=D3DSWAPEFFECT_DISCARD;pp.Windowed=FALSE;pp.EnableAutoDepthStencil=TRUE;pp.AutoDepthStencilFormat=D3DFMT_D24S8;if(FAILED(d3d->CreateDevice(D3DADAPTER_DEFAULT,D3DDEVTYPE_HAL,0,D3DCREATE_HARDWARE_VERTEXPROCESSING,&pp,&dev)))return 0;D3DXCreateFontW(dev,18,0,FW_NORMAL,1,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,DEFAULT_QUALITY,DEFAULT_PITCH|FF_DONTCARE,L"Arial",&font);while(alive){PumpInput();Render();Sleep(8);}if(font)font->Release();if(dev)dev->Release();if(d3d)d3d->Release();return 0;}
+
+static void Text(int x,int y,const std::string&s,DWORD c,int width=1200){
+ if(!font)return; std::wstring w; for(size_t i=0;i<s.size();++i) w+=(unsigned char)s[i]<128?(wchar_t)(unsigned char)s[i]:L'?';
+ RECT r={x,y,x+width,y+22}; font->DrawTextW(0,w.c_str(),-1,&r,DT_NOCLIP,c);
+}
+static DWORD RGB(int r,int g,int b){return D3DCOLOR_XRGB(r,g,b);}
+static void Quad(float x,float y,float w,float h,DWORD c){
+ V2 v[6]={{x,y,0,1,c},{x+w,y,0,1,c},{x+w,y+h,0,1,c},{x,y,0,1,c},{x+w,y+h,0,1,c},{x,y+h,0,1,c}};
+ dev->SetVertexShader(0);dev->SetPixelShader(0);dev->SetFVF(FVF2);dev->DrawPrimitiveUP(D3DPT_TRIANGLELIST,2,v,sizeof(V2));
+}
+static void Edge(float x,float y,float w,float h,DWORD c){
+ V2 v[8]={{x,y,0,1,c},{x+w,y,0,1,c},{x+w,y,0,1,c},{x+w,y+h,0,1,c},{x+w,y+h,0,1,c},{x,y+h,0,1,c},{x,y+h,0,1,c},{x,y,0,1,c}};
+ dev->SetFVF(FVF2);dev->DrawPrimitiveUP(D3DPT_LINELIST,4,v,sizeof(V2));
+}
+static void AddConsole(const std::string&s){std::istringstream in(s);std::string l;while(std::getline(in,l))consoleLines.push_back(l);if(consoleLines.size()>80)consoleLines.erase(consoleLines.begin(),consoleLines.begin()+consoleLines.size()-80);}
+static std::string Output(const std::string&s,bool clear){if(clear){consoleLines.clear();return "";}AddConsole(s);return "";}
+static std::string Input(const std::string&p){prompt=p;inputText.clear();waiting=true;while(waiting&&alive){PumpInput();Render();Sleep(10);}return inputText;}
+static void Save(){
+ FILE*f=fopen(filename.c_str(),"wb");if(!f){status="Save failed - check storage device";return;}
+ for(size_t i=0;i<code.size();++i){fwrite(code[i].c_str(),1,code[i].size(),f);fwrite("\r\n",1,2,f);}fclose(f);dirty=false;status="Saved "+filename;
+}
+static void Load(){
+ FILE*f=fopen(filename.c_str(),"rb");if(!f){status="File not found: "+filename;return;}
+ code.clear();char b[512];while(fgets(b,sizeof(b),f)){std::string s=b;while(!s.empty()&&(s[s.size()-1]=='\n'||s[s.size()-1]=='\r'))s.erase(s.size()-1);code.push_back(s);}fclose(f);if(code.empty())code.push_back("");cx=cy=top=0;dirty=false;status="Loaded "+filename;
+}
+static void NewFile(){code.clear();code.push_back("");cx=cy=top=0;dirty=false;filename="Hdd1:\\Basic360\\untitled.bas";status="New file";}
+static void Insert(char c){while(cy>=(int)code.size())code.push_back("");std::string&s=code[cy];if(cx>(int)s.size())cx=(int)s.size();s.insert(s.begin()+cx,c);++cx;dirty=true;}
+static void Back(){if(cy>=(int)code.size())return;if(cx>0){code[cy].erase(cx-1,1);--cx;}else if(cy>0){cx=(int)code[cy-1].size();code[cy-1]+=code[cy];code.erase(code.begin()+cy);--cy;}dirty=true;}
+static void Newline(){while(cy>=(int)code.size())code.push_back("");std::string tail=code[cy].substr(cx);code[cy].erase(cx);int indent=0;while(indent<(int)code[cy].size()&&code[cy][indent]==' ')++indent;if(code[cy].find(':')!=std::string::npos)indent+=4;code.insert(code.begin()+cy+1,tail);++cy;cx=0;for(int i=0;i<indent;++i)Insert(' ');dirty=true;}
+static void KeepCursorVisible(){if(cy<top)top=cy;if(cy>=top+23)top=cy-22;}
+static void DrawCube(){
+ D3DXMATRIX world,view,proj;static float angle=0;angle+=0.006f;
+ D3DXMatrixRotationYawPitchRoll(&world,angle,angle*0.7f,0);
+ D3DXVECTOR3 eye(0,0,-4),at(0,0,0),up(0,1,0);D3DXMatrixLookAtLH(&view,&eye,&at,&up);D3DXMatrixPerspectiveFovLH(&proj,0.85f,1.5f,0.1f,100);
+ dev->SetTransform(D3DTS_WORLD,&world);dev->SetTransform(D3DTS_VIEW,&view);dev->SetTransform(D3DTS_PROJECTION,&proj);
+ dev->SetVertexShader(0);dev->SetPixelShader(0);dev->SetFVF(FVF3);dev->SetRenderState(D3DRS_LIGHTING,FALSE);
+ V3 p[8]={{-1,-1,-1},{-1,1,-1},{1,1,-1},{1,-1,-1},{-1,-1,1},{-1,1,1},{1,1,1},{1,-1,1}};
+ int e[24]={0,1,1,2,2,3,3,0,4,5,5,6,6,7,7,4,0,4,1,5,2,6,3,7};V3 lines[24];for(int i=0;i<24;++i)lines[i]=p[e[i]];
+ dev->DrawPrimitiveUP(D3DPT_LINELIST,12,lines,sizeof(V3));
+ D3DXMATRIX id;D3DXMatrixIdentity(&id);dev->SetTransform(D3DTS_WORLD,&id);dev->SetTransform(D3DTS_VIEW,&id);dev->SetTransform(D3DTS_PROJECTION,&id);
+}
+static void DrawDocs(){
+ if(!docsOpen)return;Quad(930,48,340,516,RGB(27,33,43));Edge(930,48,340,516,RGB(70,125,170));
+ Text(948,60,"LANGUAGE REFERENCE",RGB(255,210,90),300);
+ Text(948,94,"Variables",RGB(115,200,255));Text(948,118,"score = 10",RGB(225,230,238));Text(948,142,"name = \"Player\"",RGB(225,230,238));
+ Text(948,180,"Output / input",RGB(115,200,255));Text(948,204,"print(\"Hello\")",RGB(225,230,238));Text(948,228,"name = input(\"Name? \")",RGB(225,230,238));
+ Text(948,266,"Decisions and loops",RGB(115,200,255));Text(948,290,"if score > 5:",RGB(225,230,238));Text(948,314,"    print(\"Great\")",RGB(225,230,238));Text(948,338,"for i in range(10):",RGB(225,230,238));Text(948,362,"    print(i)",RGB(225,230,238));
+ Text(948,400,"2D drawing",RGB(115,200,255));Text(948,424,"clear_screen()",RGB(225,230,238));Text(948,448,"rect(x,y,w,h)",RGB(225,230,238));Text(948,472,"line(x1,y1,x2,y2)",RGB(225,230,238));Text(948,496,"circle(x,y,r)",RGB(225,230,238));Text(948,530,"3D preview",RGB(115,200,255));Text(948,554,"cube(size)",RGB(225,230,238));
+}
+static void Render(){
+ if(!dev)return;dev->Clear(0,0,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,RGB(15,19,26),1,0);
+ if(SUCCEEDED(dev->BeginScene())){
+  Quad(0,0,1280,42,RGB(29,39,52));Text(16,10,"BASIC-360",RGB(255,210,90));Text(170,10,"File   Edit   Run   View   Help",RGB(205,215,230));Text(900,10,"A: Select   B: Back   LB/RB: Panel",RGB(130,190,230));
+  Quad(0,42,178,625,RGB(23,29,38));Text(14,56,"PROJECT",RGB(255,210,90));Text(22,88,"v  BASIC360",RGB(170,205,235));Text(34,116,"untitled.bas",RGB(235,235,240));Text(34,146,"examples",RGB(170,205,235));Text(48,174,"hello.bas",RGB(180,190,205));Text(14,224,"WORKSPACE",RGB(255,210,90));Text(22,254,"Editor",focus==1?RGB(255,210,90):RGB(180,190,205));Text(22,282,"Graphics",focus==2?RGB(255,210,90):RGB(180,190,205));Text(22,310,"Console",focus==3?RGB(255,210,90):RGB(180,190,205));
+  Quad(178,42,742,625,RGB(20,25,33));Quad(178,42,742,34,RGB(34,43,56));Text(194,50,"untitled.bas",RGB(255,210,90));Text(320,50,dirty?"* modified":"saved",RGB(130,155,175));
+  for(int i=0;i<23&&top+i<(int)code.size();++i){int y=86+i*23;if(top+i==cy)Quad(188,y-2,720,22,RGB(35,48,64));char n[16];sprintf(n,"%03d",top+i+1);Text(194,y,n,RGB(90,115,140));Text(244,y,code[top+i],RGB(225,230,238),680);}
+  if(focus==1&&!runMode)Text(244+cx*10,86+(cy-top)*23,"_",RGB(255,210,90));
+  if(consoleOpen){Quad(178,574,742,93,RGB(13,17,23));Text(194,582,"OUTPUT / CONSOLE",RGB(255,210,90));int st=(int)consoleLines.size()-3;if(st<0)st=0;for(int i=st;i<(int)consoleLines.size();++i)Text(194,606+(i-st)*19,consoleLines[i],RGB(205,220,230));}
+  Quad(930,42,350,625,RGB(22,28,37));DrawDocs();
+  if(waiting){Quad(330,300,620,90,RGB(40,49,63));Edge(330,300,620,90,RGB(100,170,220));Text(350,318,prompt,RGB(255,255,255),580);Text(350,350,inputText+"_",RGB(255,210,90),580);}
+  if(runMode){Quad(930,580,340,86,RGB(31,43,57));Text(948,590,"LIVE GRAPHICS PREVIEW",RGB(255,210,90));DrawCube();}
+  Quad(0,667,1280,53,RGB(29,39,52));Text(14,678,"F1 Docs   F2 Save   F3 Open   F5 Run   Ctrl+S Save   Ctrl+Q Quit",RGB(145,190,225));Text(14,699,status,RGB(255,210,90));
+  dev->EndScene();
+ }dev->Present(0,0,0,0);
+}
+static void Run(){
+ std::string src;for(size_t i=0;i<code.size();++i)src+=code[i]+"\n";consoleLines.clear();runMode=true;focus=2;
+ BasicInterpreter vm(Output,Input);if(!vm.Run(src))AddConsole("ERROR: "+vm.Error());AddConsole("=== program finished ===");status="Finished - F5 runs again; F1 toggles docs";
+}
+static void Activate(){if(focus==1){status="Editor focused - type code";}else if(focus==2){runMode=!runMode;status=runMode?"Graphics preview active":"Graphics preview paused";}else{consoleOpen=!consoleOpen;status=consoleOpen?"Console shown":"Console hidden";}}
+static void Controller(){
+ for(DWORD p=0;p<4;++p){XINPUT_STATE s;if(XInputGetState(p,&s)!=ERROR_SUCCESS)continue;DWORD b=s.Gamepad.wButtons,edge=b&~lastButtons;lastButtons=b;
+  if(edge&XINPUT_GAMEPAD_DPAD_UP){if(focus==1&&cy>0){--cy;if(cx>(int)code[cy].size())cx=(int)code[cy].size();KeepCursorVisible();}else focus=(focus+2)%3;}
+  if(edge&XINPUT_GAMEPAD_DPAD_DOWN){if(focus==1&&cy+1<(int)code.size()){++cy;if(cx>(int)code[cy].size())cx=(int)code[cy].size();KeepCursorVisible();}else focus=(focus+1)%3;}
+  if(edge&XINPUT_GAMEPAD_DPAD_LEFT){if(focus==1&&cx>0)--cx;else if(focus!=1)focus=1;}
+  if(edge&XINPUT_GAMEPAD_DPAD_RIGHT){if(focus==1&&cx<(int)code[cy].size())++cx;else if(focus!=1)focus=(focus+1)%3;}
+  if(edge&XINPUT_GAMEPAD_A)Activate();
+  if(edge&XINPUT_GAMEPAD_B){if(docsOpen)docsOpen=false;else if(runMode)runMode=false;else focus=1;}
+  if(edge&XINPUT_GAMEPAD_X)docsOpen=!docsOpen;
+  if(edge&XINPUT_GAMEPAD_Y)consoleOpen=!consoleOpen;
+  if(edge&XINPUT_GAMEPAD_LEFT_SHOULDER)focus=(focus+2)%3;
+  if(edge&XINPUT_GAMEPAD_RIGHT_SHOULDER)focus=(focus+1)%3;
+ }
+}
+static void PumpInput(){
+ Controller();
+ for(DWORD p=0;p<4;++p){XINPUT_KEYSTROKE k;while(XInputGetKeystroke(p,0,&k)==ERROR_SUCCESS){WORD v=k.VirtualKey;if(v==VK_CONTROL){ctrlDown=(k.Flags&XINPUT_KEYSTROKE_KEYDOWN)!=0;continue;}if(!(k.Flags&XINPUT_KEYSTROKE_KEYDOWN))continue;bool ctrl=ctrlDown;
+  if(waiting){if(v==VK_RETURN)waiting=false;else if(v==VK_BACK&&!inputText.empty())inputText.erase(inputText.size()-1);else if(k.Unicode>=32&&k.Unicode<127)inputText+=(char)k.Unicode;continue;}
+  if(v==VK_ESCAPE){if(runMode)runMode=false;else docsOpen=false;continue;}
+  if(ctrl&&v=='S'){Save();continue;}if(ctrl&&v=='O'){Load();continue;}if(ctrl&&v=='N'){NewFile();continue;}if(ctrl&&v=='Q'){alive=false;continue;}
+  if(v==VK_F1){docsOpen=!docsOpen;continue;}if(v==VK_F2){Save();continue;}if(v==VK_F3){Load();continue;}if(v==VK_F5){Run();continue;}
+  if(focus!=1||runMode)continue;
+  if(v==VK_LEFT){if(cx>0)--cx;else if(cy>0){--cy;cx=(int)code[cy].size();}}
+  else if(v==VK_RIGHT){if(cx<(int)code[cy].size())++cx;else if(cy+1<(int)code.size()){++cy;cx=0;}}
+  else if(v==VK_UP){if(cy>0)--cy;if(cx>(int)code[cy].size())cx=(int)code[cy].size();}
+  else if(v==VK_DOWN){if(cy+1<(int)code.size())++cy;if(cx>(int)code[cy].size())cx=(int)code[cy].size();}
+  else if(v==VK_BACK)Back();else if(v==VK_RETURN)Newline();else if(v==VK_TAB){for(int i=0;i<4;++i)Insert(' ');}else if(k.Unicode>=32&&k.Unicode<127)Insert((char)k.Unicode);
+  KeepCursorVisible();
+ }}
+}
+int main(){
+ _mkdir("Hdd1:\\Basic360");code.push_back("# BASIC-360 graphical IDE");code.push_back("print(\"Hello from Xbox 360!\")");code.push_back("");projectFiles.push_back("untitled.bas");
+ d3d=Direct3DCreate9(D3D_SDK_VERSION);if(!d3d)return 0;D3DPRESENT_PARAMETERS pp;ZeroMemory(&pp,sizeof(pp));pp.BackBufferWidth=1280;pp.BackBufferHeight=720;pp.BackBufferFormat=D3DFMT_X8R8G8B8;pp.BackBufferCount=1;pp.SwapEffect=D3DSWAPEFFECT_DISCARD;pp.Windowed=FALSE;pp.EnableAutoDepthStencil=TRUE;pp.AutoDepthStencilFormat=D3DFMT_D24S8;
+ if(FAILED(d3d->CreateDevice(D3DADAPTER_DEFAULT,D3DDEVTYPE_HAL,0,D3DCREATE_HARDWARE_VERTEXPROCESSING,&pp,&dev)))return 0;
+ D3DXCreateFontW(dev,17,0,FW_NORMAL,1,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,DEFAULT_QUALITY,DEFAULT_PITCH|FF_DONTCARE,L"Arial",&font);
+ while(alive){PumpInput();Render();Sleep(8);}if(font)font->Release();if(dev)dev->Release();if(d3d)d3d->Release();return 0;
+}
