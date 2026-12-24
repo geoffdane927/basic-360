@@ -1,39 +1,24 @@
-# BASIC-360 3D renderer module
+# BASIC-360 3D renderer
 
-The renderer is intentionally separate from the IDE and interpreter.
+The renderer is a small, separate module. Its geometry is intentionally restricted to axis-aligned squares and rectangles, represented in 3D as rectangular boxes (rectangular prisms). It draws wireframe edges only. There are no arbitrary meshes, polygons, circles, rotation, textures, or lighting.
 
-## Source files
+## Source and ownership
 
-- `src/renderer.h` declares the small public interface.
-- `src/renderer.cpp` owns the scene-object list, draws visible boxes, and performs collision tests.
-- `src/interpreter.cpp` translates BASIC commands into calls to the renderer through callbacks.
-- `src/main.cpp` connects the renderer to the Direct3D device and gives it the preview viewport.
+- src/renderer.h declares the renderer API.
+- src/renderer.cpp stores named scene boxes, draws their edges, and performs AABB collision tests.
+- src/physics.h and src/physics.cpp implement optional manual physics for 2D rectangles and 3D boxes.
+- The IDE owns the Direct3D device and passes it to Renderer3D::SetDevice(). The renderer does not create the device.
 
-`Renderer3D` does not create or own the Direct3D device. The IDE creates the device and passes it to `SetDevice()`. The renderer stores scene objects and draws them when `Draw(viewport)` is called.
+## Scene objects
 
-## Object model
+Every scene object has a unique name, center position, positive dimensions, and a visibility flag. visible() creates a wireframe box; hitbox() creates an invisible collision-only box. Both participate in AABB collision. The renderer supports up to 128 scene objects.
 
-Each object has:
+Collision reports overlap only. It does not automatically stop, slide, or bounce objects.
 
-- a unique string name;
-- a center position (`x`, `y`, `z`);
-- positive dimensions (`width`, `height`, `depth`);
-- a visibility flag.
+## Optional physics
 
-A visible object is drawn as a wireframe box. A hitbox object is not drawn. Both object types participate in collision checks.
+Physics is not initialized for ordinary programs. The interpreter allocates PhysicsWorld only after a program explicitly executes physics_enable(). The same physics module supports 2D rectangle bodies and 3D box bodies.
 
-## Collision
+The integrator updates velocity from gravity, applies simple drag/resistance, then updates position. 2D gravity points down; 3D gravity points toward negative Y. physics_ground(y) sets the floor coordinate. Ground contact clamps a body and cancels velocity into the floor. The system uses ordinary position/velocity integration, not Verlet integration. No simulation occurs until the program calls physics_step(dt).
 
-Collision is an axis-aligned bounding-box (AABB) overlap test. For each axis, the distance between the two centers is compared with half the sum of their dimensions. The objects collide only when their bounds overlap on all three axes.
-
-This is deliberately not a physics solver. It reports overlap but does not automatically block movement, apply gravity, bounce, or calculate forces. Your program decides what to do:
-
-```python
-move("player", 1, 0, 0)
-if collides("player", "wall"):
-    print("Blocked!")
-```
-
-## Limits and future extensions
-
-The scene currently supports 128 objects. Visible geometry is limited to wireframe boxes; there are no imported meshes, textures, materials, lighting, object rotation, camera controls, or automatic physics. The simple design leaves room to add those later without putting rendering code into the BASIC interpreter.
+See LANGUAGE.md for the complete API and examples. Current limitations: no body-to-body collision response, slopes, rotation, joints, or imported meshes.
