@@ -15,11 +15,11 @@ public:
  typedef std::string (*InputFn)(const std::string&);
  typedef void (*GraphicsFn)(const std::string&,const std::vector<double>&);
  typedef bool (*SceneFn)(const std::string&,const std::vector<Value>&);
- typedef bool (*CollisionFn)(const std::string&,const std::string&);
- BasicInterpreter(OutputFn o,InputFn i,GraphicsFn g=0,SceneFn s=0,CollisionFn c=0); bool Run(const std::string& source);
+ typedef bool (*CollisionFn)(const std::string&,const std::string&); typedef bool (*PhysicsFn)(const std::string&,const std::vector<Value>&); typedef double (*GamepadFn)(const std::string&);
+ BasicInterpreter(OutputFn o,InputFn i,GraphicsFn g=0,SceneFn s=0,CollisionFn c=0,PhysicsFn p=0,GamepadFn gp=0); bool Run(const std::string& source);
  const std::string& Error() const{return error_;}
 private:
- OutputFn output_; InputFn input_; GraphicsFn graphics_; SceneFn scene_; CollisionFn collision_; std::map<std::string,Value> vars_;
+ OutputFn output_; InputFn input_; GraphicsFn graphics_; SceneFn scene_; CollisionFn collision_; PhysicsFn physics_; GamepadFn gamepad_; std::map<std::string,Value> vars_;
  std::vector<std::string> lines_; std::string error_; int steps_;
  int Indent(const std::string&) const; std::string Trim(const std::string&) const;
  bool ExecuteBlock(int&,int); bool ExecuteLine(int&,int); Value Eval(const std::string&,bool*); void Fail(int,const std::string&);
