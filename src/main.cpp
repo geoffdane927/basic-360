@@ -28,8 +28,8 @@ static const DWORD FVF3=D3DFVF_XYZ;
 static std::vector<std::string> projectFiles;
 static void PumpInput(); static void Render();
 struct DrawCommand { std::string name; std::vector<double> a; };
-static std::vector<DrawCommand> drawCommands; static bool cubeRequested=false;
-static void Graphics(const std::string& name,const std::vector<double>& a){if(name=="clear"){drawCommands.clear();cubeRequested=false;}else if(name=="cube")cubeRequested=true;else{DrawCommand c;c.name=name;c.a=a;drawCommands.push_back(c);if(drawCommands.size()>100)drawCommands.erase(drawCommands.begin());}}
+static std::vector<DrawCommand> drawCommands; static bool cubeRequested=false; static float cubeScale=1.0f;
+static void Graphics(const std::string& name,const std::vector<double>& a){if(name=="clear"){drawCommands.clear();cubeRequested=false;}else if(name=="cube"){cubeRequested=true;cubeScale=(float)a[0];if(cubeScale<0.1f)cubeScale=0.1f;if(cubeScale>3.0f)cubeScale=3.0f;}else{DrawCommand c;c.name=name;c.a=a;drawCommands.push_back(c);if(drawCommands.size()>100)drawCommands.erase(drawCommands.begin());}}
 
 static void Text(int x,int y,const std::string&s,DWORD c,int width=1200){
  if(!font)return; std::wstring w; for(size_t i=0;i<s.size();++i) w+=(unsigned char)s[i]<128?(wchar_t)(unsigned char)s[i]:L'?';
@@ -67,7 +67,7 @@ static void DrawCube(){
  D3DXVECTOR3 eye(0,0,-4),at(0,0,0),up(0,1,0);D3DXMatrixLookAtLH(&view,&eye,&at,&up);D3DXMatrixPerspectiveFovLH(&proj,0.85f,1.5f,0.1f,100);
  dev->SetTransform(D3DTS_WORLD,&world);dev->SetTransform(D3DTS_VIEW,&view);dev->SetTransform(D3DTS_PROJECTION,&proj);
  dev->SetVertexShader(0);dev->SetPixelShader(0);dev->SetFVF(FVF3);dev->SetRenderState(D3DRS_LIGHTING,FALSE);
- V3 p[8]={{-1,-1,-1},{-1,1,-1},{1,1,-1},{1,-1,-1},{-1,-1,1},{-1,1,1},{1,1,1},{1,-1,1}};
+ float q=cubeScale;V3 p[8]={{-q,-q,-q},{-q,q,-q},{q,q,-q},{q,-q,-q},{-q,-q,q},{-q,q,q},{q,q,q},{q,-q,q}};
  int e[24]={0,1,1,2,2,3,3,0,4,5,5,6,6,7,7,4,0,4,1,5,2,6,3,7};V3 lines[24];for(int i=0;i<24;++i)lines[i]=p[e[i]];
  dev->DrawPrimitiveUP(D3DPT_LINELIST,12,lines,sizeof(V3));
  D3DXMATRIX id;D3DXMatrixIdentity(&id);dev->SetTransform(D3DTS_WORLD,&id);dev->SetTransform(D3DTS_VIEW,&id);dev->SetTransform(D3DTS_PROJECTION,&id);dev->SetViewport(&oldvp);
@@ -111,7 +111,7 @@ static void Render(){
  }dev->Present(0,0,0,0);
 }
 static void Run(){
- std::string src;for(size_t i=0;i<code.size();++i)src+=code[i]+"\n";consoleLines.clear();drawCommands.clear();cubeRequested=false;runMode=true;focus=2;
+ std::string src;for(size_t i=0;i<code.size();++i)src+=code[i]+"\n";consoleLines.clear();drawCommands.clear();cubeRequested=false;cubeScale=1.0f;runMode=true;focus=2;
  BasicInterpreter vm(Output,Input,Graphics);if(!vm.Run(src))AddConsole("ERROR: "+vm.Error());AddConsole("=== program finished ===");status="Finished - F5 runs again; F1 toggles docs";
 }
 static void Activate(){if(focus==1){status="Editor focused - type code";}else if(focus==2){runMode=!runMode;status=runMode?"Graphics preview active":"Graphics preview paused";}else{consoleOpen=!consoleOpen;status=consoleOpen?"Console shown":"Console hidden";}}
