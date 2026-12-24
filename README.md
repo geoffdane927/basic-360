@@ -43,4 +43,4 @@ Programs are stored in the title's writable content area under game:\ where supp
 
 ## Notes
 
-This is a native Xbox 360 title, not a Linux terminal application. The interface emulates a terminal/editor using a D3D text renderer. Keyboard support depends on the USB HID keyboard support exposed by the installed XDK/runtime; gamepad controls are included for navigation and editing fallback.
+This is a native Xbox 360 title, not a Linux terminal application. The interface is drawn with Direct3D 9 and uses XDK font rendering. This repository has not been compiled or tested against a local Xbox 360 XDK installation; the proprietary XDK is required to produce default.xex, and a hosted GitHub runner cannot be assumed to have it. Verify keyboard input on hardware before relying on it.
