@@ -10,6 +10,7 @@
 #include <sstream>
 #include <cmath>
 #include "interpreter.h"
+#include "renderer.h"
 #pragma comment(lib,"d3d9.lib")
 #pragma comment(lib,"d3dx9.lib")
 #pragma comment(lib,"xapilib.lib")
@@ -28,8 +29,18 @@ static const DWORD FVF3=D3DFVF_XYZ;
 static std::vector<std::string> projectFiles;
 static void PumpInput(); static void Render();
 struct DrawCommand { std::string name; std::vector<double> a; };
-static std::vector<DrawCommand> drawCommands; static bool cubeRequested=false; static float cubeScale=1.0f;
-static void Graphics(const std::string& name,const std::vector<double>& a){if(name=="clear"){drawCommands.clear();cubeRequested=false;}else if(name=="cube"){cubeRequested=true;cubeScale=(float)a[0];if(cubeScale<0.1f)cubeScale=0.1f;if(cubeScale>3.0f)cubeScale=3.0f;}else{DrawCommand c;c.name=name;c.a=a;drawCommands.push_back(c);if(drawCommands.size()>100)drawCommands.erase(drawCommands.begin());}}
+static std::vector<DrawCommand> drawCommands; static Renderer3D sceneRenderer;
+static void Graphics(const std::string& name,const std::vector<double>& a){if(name=="clear"){drawCommands.clear();sceneRenderer.Clear();}else if(name=="cube"){float q=(float)a[0];if(q<0.1f)q=0.1f;if(q>3.0f)q=3.0f;sceneRenderer.AddVisible("__cube",0,0,0,q*2,q*2,q*2);}else{DrawCommand c;c.name=name;c.a=a;drawCommands.push_back(c);if(drawCommands.size()>100)drawCommands.erase(drawCommands.begin(),drawCommands.begin()+drawCommands.size()-100);}}
+static bool Scene(const std::string& op,const std::vector<BasicInterpreter::Value>& a){
+ if(op=="clear"){sceneRenderer.Clear();return true;}
+ if(op=="visible"||op=="hitbox")return op=="visible"?
+  sceneRenderer.AddVisible(a[0].string,(float)a[1].Number(),(float)a[2].Number(),(float)a[3].Number(),(float)a[4].Number(),(float)a[5].Number(),(float)a[6].Number()):
+  sceneRenderer.AddHitbox(a[0].string,(float)a[1].Number(),(float)a[2].Number(),(float)a[3].Number(),(float)a[4].Number(),(float)a[5].Number(),(float)a[6].Number());
+ if(op=="move")return sceneRenderer.Move(a[0].string,(float)a[1].Number(),(float)a[2].Number(),(float)a[3].Number());
+ if(op=="remove")return sceneRenderer.Remove(a[0].string);
+ return false;
+}
+static bool Collision(const std::string& a,const std::string& b){return sceneRenderer.Collides(a,b);}
 
 static void Text(int x,int y,const std::string&s,DWORD c,int width=1200){
  if(!font)return; std::wstring w; for(size_t i=0;i<s.size();++i) w+=(unsigned char)s[i]<128?(wchar_t)(unsigned char)s[i]:L'?';
@@ -60,18 +71,6 @@ static void Insert(char c){while(cy>=(int)code.size())code.push_back("");std::st
 static void Back(){if(cy>=(int)code.size())return;if(cx>0){code[cy].erase(cx-1,1);--cx;}else if(cy>0){cx=(int)code[cy-1].size();code[cy-1]+=code[cy];code.erase(code.begin()+cy);--cy;}dirty=true;}
 static void Newline(){while(cy>=(int)code.size())code.push_back("");std::string tail=code[cy].substr(cx);code[cy].erase(cx);int indent=0;while(indent<(int)code[cy].size()&&code[cy][indent]==' ')++indent;if(code[cy].find(':')!=std::string::npos)indent+=4;code.insert(code.begin()+cy+1,tail);++cy;cx=0;for(int i=0;i<indent;++i)Insert(' ');dirty=true;}
 static void KeepCursorVisible(){if(cy<top)top=cy;if(cy>=top+23)top=cy-22;}
-static void DrawCube(){
- D3DVIEWPORT9 oldvp;dev->GetViewport(&oldvp);D3DVIEWPORT9 vp={930,360,340,306,0.0f,1.0f};dev->SetViewport(&vp);
- D3DXMATRIX world,view,proj;static float angle=0;angle+=0.006f;
- D3DXMatrixRotationYawPitchRoll(&world,angle,angle*0.7f,0);
- D3DXVECTOR3 eye(0,0,-4),at(0,0,0),up(0,1,0);D3DXMatrixLookAtLH(&view,&eye,&at,&up);D3DXMatrixPerspectiveFovLH(&proj,0.85f,1.5f,0.1f,100);
- dev->SetTransform(D3DTS_WORLD,&world);dev->SetTransform(D3DTS_VIEW,&view);dev->SetTransform(D3DTS_PROJECTION,&proj);
- dev->SetVertexShader(0);dev->SetPixelShader(0);dev->SetFVF(FVF3);dev->SetRenderState(D3DRS_LIGHTING,FALSE);dev->SetRenderState(D3DRS_ZENABLE,FALSE);
- float q=cubeScale;V3 p[8]={{-q,-q,-q},{-q,q,-q},{q,q,-q},{q,-q,-q},{-q,-q,q},{-q,q,q},{q,q,q},{q,-q,q}};
- int e[24]={0,1,1,2,2,3,3,0,4,5,5,6,6,7,7,4,0,4,1,5,2,6,3,7};V3 lines[24];for(int i=0;i<24;++i)lines[i]=p[e[i]];
- dev->DrawPrimitiveUP(D3DPT_LINELIST,12,lines,sizeof(V3));
- D3DXMATRIX id;D3DXMatrixIdentity(&id);dev->SetTransform(D3DTS_WORLD,&id);dev->SetTransform(D3DTS_VIEW,&id);dev->SetTransform(D3DTS_PROJECTION,&id);dev->SetRenderState(D3DRS_ZENABLE,TRUE);dev->SetViewport(&oldvp);
-}
 static void DrawPreview(){
  Quad(930,360,340,306,RGB(12,18,25));Edge(930,360,340,306,RGB(70,125,170));Text(946,370,"GRAPHICS PREVIEW",RGB(255,210,90));
  for(size_t i=0;i<drawCommands.size();++i){DrawCommand &c=drawCommands[i];
@@ -79,7 +78,8 @@ static void DrawPreview(){
   else if(c.name=="line"){V2 v[2]={{940+(float)c.a[0],400+(float)c.a[1],0,1,RGB(245,190,70)},{940+(float)c.a[2],400+(float)c.a[3],0,1,RGB(245,190,70)}};dev->SetFVF(FVF2);dev->DrawPrimitiveUP(D3DPT_LINELIST,1,v,sizeof(V2));}
   else if(c.name=="circle"){float x=940+(float)c.a[0],y=400+(float)c.a[1],r=(float)c.a[2];for(int j=0;j<32;++j){float a=j*6.2831853f/32,b=(j+1)*6.2831853f/32;V2 v[2]={{x+cosf(a)*r,y+sinf(a)*r,0,1,RGB(90,220,150)},{x+cosf(b)*r,y+sinf(b)*r,0,1,RGB(90,220,150)}};dev->SetFVF(FVF2);dev->DrawPrimitiveUP(D3DPT_LINELIST,1,v,sizeof(V2));}}
  }
- if(cubeRequested)DrawCube();else Text(946,635,"Run a script with cube(1) for 3D",RGB(125,145,165));
+ D3DVIEWPORT9 vp;vp.X=930;vp.Y=400;vp.Width=340;vp.Height=266;vp.MinZ=0.0f;vp.MaxZ=1.0f;sceneRenderer.Draw(vp);
+ if(drawCommands.empty())Text(946,635,"Use visible() and hitbox() to build a scene",RGB(125,145,165));
 }
 static void DrawDocs(){
  if(!docsOpen)return;
@@ -111,8 +111,8 @@ static void Render(){
  }dev->Present(0,0,0,0);
 }
 static void Run(){
- std::string src;for(size_t i=0;i<code.size();++i)src+=code[i]+"\n";consoleLines.clear();drawCommands.clear();cubeRequested=false;cubeScale=1.0f;runMode=true;focus=2;
- BasicInterpreter vm(Output,Input,Graphics);if(!vm.Run(src))AddConsole("ERROR: "+vm.Error());AddConsole("=== program finished ===");status="Finished - F5 runs again; F1 toggles docs";
+ std::string src;for(size_t i=0;i<code.size();++i)src+=code[i]+"\n";consoleLines.clear();drawCommands.clear();sceneRenderer.Clear();runMode=true;focus=2;
+ BasicInterpreter vm(Output,Input,Graphics,Scene,Collision);if(!vm.Run(src))AddConsole("ERROR: "+vm.Error());AddConsole("=== program finished ===");status="Finished - F5 runs again; F1 toggles docs";
 }
 static void Activate(){if(focus==0){filename=selectedFile==0?"Hdd1:\\Basic360\\untitled.bas":"Hdd1:\\Basic360\\hello.bas";Load();}else if(focus==1){status="Editor focused - type code";}else if(focus==2){runMode=!runMode;status=runMode?"Graphics preview active":"Graphics preview paused";}else{consoleOpen=!consoleOpen;status=consoleOpen?"Console shown":"Console hidden";}}
 static void Controller(){
@@ -149,6 +149,6 @@ int main(){
  _mkdir("Hdd1:\\Basic360");FILE*ex=fopen("Hdd1:\\Basic360\\hello.bas","rb");if(!ex){ex=fopen("Hdd1:\\Basic360\\hello.bas","wb");if(ex){const char*demo="# BASIC-360 graphics demo\r\nclear_screen()\r\nrect(18, 18, 110, 60)\r\nline(0, 0, 260, 210)\r\ncircle(170, 110, 34)\r\ncube(1.1)\r\n";fwrite(demo,1,strlen(demo),ex);fclose(ex);}}else fclose(ex);code.push_back("# BASIC-360 graphical IDE");code.push_back("print(\"Hello from Xbox 360!\")");code.push_back("");projectFiles.push_back("untitled.bas");
  d3d=Direct3DCreate9(D3D_SDK_VERSION);if(!d3d)return 0;D3DPRESENT_PARAMETERS pp;ZeroMemory(&pp,sizeof(pp));pp.BackBufferWidth=1280;pp.BackBufferHeight=720;pp.BackBufferFormat=D3DFMT_X8R8G8B8;pp.BackBufferCount=1;pp.SwapEffect=D3DSWAPEFFECT_DISCARD;pp.Windowed=FALSE;pp.EnableAutoDepthStencil=TRUE;pp.AutoDepthStencilFormat=D3DFMT_D24S8;
  if(FAILED(d3d->CreateDevice(D3DADAPTER_DEFAULT,D3DDEVTYPE_HAL,0,D3DCREATE_HARDWARE_VERTEXPROCESSING,&pp,&dev)))return 0;
- D3DXCreateFontW(dev,17,0,FW_NORMAL,1,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,DEFAULT_QUALITY,DEFAULT_PITCH|FF_DONTCARE,L"Arial",&font);
+ D3DXCreateFontW(dev,17,0,FW_NORMAL,1,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,DEFAULT_QUALITY,DEFAULT_PITCH|FF_DONTCARE,L"Arial",&font);sceneRenderer.SetDevice(dev);
  while(alive){PumpInput();Render();Sleep(8);}if(font)font->Release();if(dev)dev->Release();if(d3d)d3d->Release();return 0;
 }
