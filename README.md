@@ -15,7 +15,7 @@ The 3D renderer is restricted to axis-aligned square/rectangular boxes (rectangu
 
 ## Optional manual physics
 
-Physics is opt-in and allocated only after physics_enable() executes. It supports 2D rectangles and 3D boxes, gravity, velocity, drag/resistance, pushes, a flat ground plane, and explicit physics_step(dt) calls. It is not Verlet integration and is never advanced automatically. Text-only programs and programs that do not request physics do not allocate the physics world.
+Physics is opt-in: its code is linked into the XEX, but a PhysicsWorld object is allocated only after physics_enable() executes. It supports 2D rectangles and 3D boxes, gravity, velocity, drag/resistance, pushes, a flat ground plane, and explicit physics_step(dt) calls. It is not Verlet integration and is never advanced automatically. Text-only programs and programs that do not request physics do not allocate the physics world.
 
 Example:
 
