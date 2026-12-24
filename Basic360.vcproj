@@ -4,11 +4,11 @@
  <Configurations>
   <Configuration Name="Release|Xbox 360" OutputDirectory="$(SolutionDir)$(ConfigurationName)" IntermediateDirectory="$(ConfigurationName)\obj" ConfigurationType="1" CharacterSet="1">
    <Tool Name="VCCLCompilerTool" Optimization="2" AdditionalIncludeDirectories="src" PreprocessorDefinitions="NDEBUG;_CONSOLE;_XBOX;_XBOX_VER=200" RuntimeLibrary="0" UsePrecompiledHeader="0" WarningLevel="3"/>
-   <Tool Name="VCPreBuildEventTool" Description="Generate Montserrat bitmap font atlas" CommandLine="python &quot;$(ProjectDir)tools\\build_font_atlas.py&quot; &quot;$(ProjectDir)Montserrat-Regular.ttf&quot; &quot;$(ProjectDir)src\\montserrat_font.h&quot;"/><Tool Name="VCLinkerTool" AdditionalDependencies="d3d9.lib;d3dx9.lib;xapilib.lib;xboxkrnl.lib" OutputFile="$(OutDir)default.xex" SubSystem="1" GenerateDebugInformation="true"/>
+   <Tool Name="VCPreBuildEventTool" Description="Generate Montserrat bitmap font atlas" CommandLine="py -3 &quot;$(ProjectDir)tools\\build_font_atlas.py&quot; &quot;$(ProjectDir)Montserrat-Regular.ttf&quot; &quot;$(ProjectDir)src\\montserrat_font.h&quot;"/><Tool Name="VCLinkerTool" AdditionalDependencies="d3d9.lib;d3dx9.lib;xapilib.lib;xboxkrnl.lib" OutputFile="$(OutDir)default.xex" SubSystem="1" GenerateDebugInformation="true"/>
   </Configuration>
   <Configuration Name="Debug|Xbox 360" OutputDirectory="$(SolutionDir)$(ConfigurationName)" IntermediateDirectory="$(ConfigurationName)\obj" ConfigurationType="1" CharacterSet="1">
    <Tool Name="VCCLCompilerTool" Optimization="0" AdditionalIncludeDirectories="src" PreprocessorDefinitions="_DEBUG;_CONSOLE;_XBOX;_XBOX_VER=200" RuntimeLibrary="1" UsePrecompiledHeader="0" WarningLevel="3"/>
-   <Tool Name="VCPreBuildEventTool" Description="Generate Montserrat bitmap font atlas" CommandLine="python &quot;$(ProjectDir)tools\\build_font_atlas.py&quot; &quot;$(ProjectDir)Montserrat-Regular.ttf&quot; &quot;$(ProjectDir)src\\montserrat_font.h&quot;"/><Tool Name="VCLinkerTool" AdditionalDependencies="d3d9.lib;d3dx9.lib;xapilib.lib;xboxkrnl.lib" OutputFile="$(OutDir)default.xex" SubSystem="1" GenerateDebugInformation="true"/>
+   <Tool Name="VCPreBuildEventTool" Description="Generate Montserrat bitmap font atlas" CommandLine="py -3 &quot;$(ProjectDir)tools\\build_font_atlas.py&quot; &quot;$(ProjectDir)Montserrat-Regular.ttf&quot; &quot;$(ProjectDir)src\\montserrat_font.h&quot;"/><Tool Name="VCLinkerTool" AdditionalDependencies="d3d9.lib;d3dx9.lib;xapilib.lib;xboxkrnl.lib" OutputFile="$(OutDir)default.xex" SubSystem="1" GenerateDebugInformation="true"/>
   </Configuration>
  </Configurations>
  <Files>
