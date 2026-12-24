@@ -13,8 +13,8 @@ font_path, out_path = Path(sys.argv[1]), Path(sys.argv[2])
 if not font_path.is_file():
     raise SystemExit("Montserrat font not found: " + str(font_path))
 
-CELL_W, CELL_H, COLS, ROWS = 24, 28, 16, 6
-WIDTH, HEIGHT, FONT_SIZE = CELL_W * COLS, CELL_H * ROWS, 20
+CELL_W, CELL_H, COLS, ROWS = 32, 32, 16, 8
+WIDTH, HEIGHT, FONT_SIZE = CELL_W * COLS, CELL_H * ROWS, 18
 font = ImageFont.truetype(str(font_path), FONT_SIZE)
 ascent, descent = font.getmetrics()
 image = Image.new("RGBA", (WIDTH, HEIGHT), (255, 255, 255, 0))
