@@ -2,7 +2,11 @@
 
 A compact Python-shaped language and graphical IDE for the Xbox 360, built as a native C++ XEX for the Xbox 360 XDK (Visual Studio 2010).
 
-## IDE appearance\n\nThe IDE renders its interface text with the repository's `Montserrat-Regular.ttf`. A compact ASCII bitmap atlas is generated from the TTF during the Visual Studio pre-build step and embedded in the XEX, so the font does not need to be copied to the console. The build PC needs Python 3 and Pillow (`py -m pip install Pillow`).\n\n## IDE and input
+## IDE appearance
+
+The IDE renders its interface text with the repository's `Montserrat-Regular.ttf`. A compact ASCII bitmap atlas is generated from the TTF during the Visual Studio pre-build step and embedded in the XEX, so the font does not need to be copied to the console. The build PC needs Python 3 and Pillow (`py -m pip install Pillow`).
+
+## IDE and input
 
 - Direct3D 9 workspace with project pane, editor, preview, console, and quick reference.
 - USB keyboard editing and Xbox controller panel navigation.
