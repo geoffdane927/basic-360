@@ -99,7 +99,7 @@ static void Render(){
  if(SUCCEEDED(dev->BeginScene())){
   Quad(0,0,1280,42,RGB(29,39,52));Text(16,10,"BASIC-360",RGB(255,210,90));Text(170,10,"File   Edit   Run   View   Help",RGB(205,215,230));Text(900,10,"A: Select   B: Back   LB/RB: Panel",RGB(130,190,230));
   Quad(0,42,178,625,RGB(23,29,38));Text(14,56,"PROJECT",RGB(255,210,90));Text(22,88,"v  BASIC360",RGB(170,205,235));Text(34,116,"untitled.bas",focus==0&&selectedFile==0?RGB(255,210,90):RGB(235,235,240));Text(34,146,"hello.bas",focus==0&&selectedFile==1?RGB(255,210,90):RGB(180,190,205));Text(14,224,"WORKSPACE",RGB(255,210,90));Text(22,254,"Editor",focus==1?RGB(255,210,90):RGB(180,190,205));Text(22,282,"Graphics",focus==2?RGB(255,210,90):RGB(180,190,205));Text(22,310,"Console",focus==3?RGB(255,210,90):RGB(180,190,205));
-  Quad(178,42,742,625,RGB(20,25,33));Quad(178,42,742,34,RGB(34,43,56));Text(194,50,"untitled.bas",RGB(255,210,90));Text(320,50,dirty?"* modified":"saved",RGB(130,155,175));
+  Quad(178,42,742,625,RGB(20,25,33));Quad(178,42,742,34,RGB(34,43,56));Text(194,50,filename.find("hello.bas")!=std::string::npos?"hello.bas":"untitled.bas",RGB(255,210,90));Text(320,50,dirty?"* modified":"saved",RGB(130,155,175));
   for(int i=0;i<23&&top+i<(int)code.size();++i){int y=86+i*23;if(top+i==cy)Quad(188,y-2,720,22,RGB(35,48,64));char n[16];sprintf(n,"%03d",top+i+1);Text(194,y,n,RGB(90,115,140));Text(244,y,code[top+i],RGB(225,230,238),680);}
   if(focus==1&&!runMode)Text(244+cx*10,86+(cy-top)*23,"_",RGB(255,210,90));
   if(consoleOpen){Quad(178,574,742,93,RGB(13,17,23));Text(194,582,"OUTPUT / CONSOLE",RGB(255,210,90));int st=(int)consoleLines.size()-3;if(st<0)st=0;for(int i=st;i<(int)consoleLines.size();++i)Text(194,606+(i-st)*19,consoleLines[i],RGB(205,220,230));}
@@ -146,7 +146,7 @@ static void PumpInput(){
  }}
 }
 int main(){
- _mkdir("Hdd1:\\Basic360");code.push_back("# BASIC-360 graphical IDE");code.push_back("print(\"Hello from Xbox 360!\")");code.push_back("");projectFiles.push_back("untitled.bas");
+ _mkdir("Hdd1:\\Basic360");FILE*ex=fopen("Hdd1:\\Basic360\\hello.bas","rb");if(!ex){ex=fopen("Hdd1:\\Basic360\\hello.bas","wb");if(ex){const char*demo="# BASIC-360 graphics demo\r\nclear_screen()\r\nrect(18, 18, 110, 60)\r\nline(0, 0, 260, 210)\r\ncircle(170, 110, 34)\r\ncube(1.1)\r\n";fwrite(demo,1,strlen(demo),ex);fclose(ex);}}else fclose(ex);code.push_back("# BASIC-360 graphical IDE");code.push_back("print(\"Hello from Xbox 360!\")");code.push_back("");projectFiles.push_back("untitled.bas");
  d3d=Direct3DCreate9(D3D_SDK_VERSION);if(!d3d)return 0;D3DPRESENT_PARAMETERS pp;ZeroMemory(&pp,sizeof(pp));pp.BackBufferWidth=1280;pp.BackBufferHeight=720;pp.BackBufferFormat=D3DFMT_X8R8G8B8;pp.BackBufferCount=1;pp.SwapEffect=D3DSWAPEFFECT_DISCARD;pp.Windowed=FALSE;pp.EnableAutoDepthStencil=TRUE;pp.AutoDepthStencilFormat=D3DFMT_D24S8;
  if(FAILED(d3d->CreateDevice(D3DADAPTER_DEFAULT,D3DDEVTYPE_HAL,0,D3DCREATE_HARDWARE_VERTEXPROCESSING,&pp,&dev)))return 0;
  D3DXCreateFontW(dev,17,0,FW_NORMAL,1,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,DEFAULT_QUALITY,DEFAULT_PITCH|FF_DONTCARE,L"Arial",&font);
