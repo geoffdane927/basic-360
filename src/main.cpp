@@ -90,9 +90,10 @@ static void DrawDocs(){
  Text(948,142,"name = input(\"Name? \")",RGB(225,230,238));
  Text(948,180,"Decisions / loops",RGB(115,200,255));
  Text(948,204,"if score > 5:   for i in range(10):",RGB(225,230,238));
- Text(948,240,"Graphics",RGB(115,200,255));
- Text(948,264,"clear_screen()  rect(x,y,w,h)",RGB(225,230,238));
- Text(948,288,"line(x1,y1,x2,y2)  circle(x,y,r)  cube(size)",RGB(225,230,238));
+ Text(948,240,"3D scene",RGB(115,200,255));
+ Text(948,264,"visible(name,x,y,z,w,h,d)",RGB(225,230,238));
+ Text(948,288,"hitbox(...)  move(name,dx,dy,dz)",RGB(225,230,238));
+ Text(948,312,"collides(a,b)  remove(name)",RGB(225,230,238));
 }
 static void Render(){
  if(!dev)return;dev->Clear(0,0,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,RGB(15,19,26),1,0);
@@ -146,7 +147,7 @@ static void PumpInput(){
  }}
 }
 int main(){
- _mkdir("Hdd1:\\Basic360");FILE*ex=fopen("Hdd1:\\Basic360\\hello.bas","rb");if(!ex){ex=fopen("Hdd1:\\Basic360\\hello.bas","wb");if(ex){const char*demo="# BASIC-360 graphics demo\r\nclear_screen()\r\nrect(18, 18, 110, 60)\r\nline(0, 0, 260, 210)\r\ncircle(170, 110, 34)\r\ncube(1.1)\r\n";fwrite(demo,1,strlen(demo),ex);fclose(ex);}}else fclose(ex);code.push_back("# BASIC-360 graphical IDE");code.push_back("print(\"Hello from Xbox 360!\")");code.push_back("");projectFiles.push_back("untitled.bas");
+ _mkdir("Hdd1:\\Basic360");FILE*ex=fopen("Hdd1:\\Basic360\\hello.bas","rb");if(!ex){ex=fopen("Hdd1:\\Basic360\\hello.bas","wb");if(ex){const char*demo="# BASIC-360 3D collision demo\r\nvisible(\\"player\\", 0, 0, 0, 1, 1, 1)\r\nhitbox(\\"wall\\", 3, 0, 0, 1, 3, 5)\r\nstep = 0\r\nwhile step < 5:\r\n    move(\\"player\\", 1, 0, 0)\r\n    if collides(\\"player\\", \\"wall\\"):\r\n        print(\\"Collision!\\")\r\n        step = 5\r\n    else:\r\n        print(\\"Moving...\\")\r\n        step = step + 1\r\n";fwrite(demo,1,strlen(demo),ex);fclose(ex);}}else fclose(ex);code.push_back("# BASIC-360 graphical IDE");code.push_back("print(\"Hello from Xbox 360!\")");code.push_back("");projectFiles.push_back("untitled.bas");
  d3d=Direct3DCreate9(D3D_SDK_VERSION);if(!d3d)return 0;D3DPRESENT_PARAMETERS pp;ZeroMemory(&pp,sizeof(pp));pp.BackBufferWidth=1280;pp.BackBufferHeight=720;pp.BackBufferFormat=D3DFMT_X8R8G8B8;pp.BackBufferCount=1;pp.SwapEffect=D3DSWAPEFFECT_DISCARD;pp.Windowed=FALSE;pp.EnableAutoDepthStencil=TRUE;pp.AutoDepthStencilFormat=D3DFMT_D24S8;
  if(FAILED(d3d->CreateDevice(D3DADAPTER_DEFAULT,D3DDEVTYPE_HAL,0,D3DCREATE_HARDWARE_VERTEXPROCESSING,&pp,&dev)))return 0;
  D3DXCreateFontW(dev,17,0,FW_NORMAL,1,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,DEFAULT_QUALITY,DEFAULT_PITCH|FF_DONTCARE,L"Arial",&font);sceneRenderer.SetDevice(dev);
