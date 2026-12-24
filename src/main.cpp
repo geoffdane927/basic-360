@@ -12,12 +12,13 @@
 #include "interpreter.h"
 #include "renderer.h"
 #include "physics.h"
+#include "montserrat_font.h" // Generated from Montserrat-Regular.ttf before each build.
 #include <map>
 #pragma comment(lib,"d3d9.lib")
 #pragma comment(lib,"d3dx9.lib")
 #pragma comment(lib,"xapilib.lib")
 
-static IDirect3D9* d3d=0; static IDirect3DDevice9* dev=0; static ID3DXFont* font=0;
+static IDirect3D9* d3d=0; static IDirect3DDevice9* dev=0; static IDirect3DTexture9* textTexture=0;
 static std::vector<std::string> code, consoleLines;
 static std::string filename="Hdd1:\\Basic360\\untitled.bas", status="Ready";
 static int cx=0,cy=0,top=0,focus=1,selectedFile=0;
@@ -73,9 +74,43 @@ static double Gamepad(const std::string&name){
 }
 
 
+struct TextVertex { float x,y,z,rhw; DWORD color; float u,v; };
+static const DWORD TEXT_FVF=D3DFVF_XYZRHW|D3DFVF_DIFFUSE|D3DFVF_TEX1;
+static int GlyphFor(unsigned char ch){if(ch<32||ch>126)ch='?';return (int)ch-32;}
+static int TextWidth(const std::string&s){int w=0;for(size_t i=0;i<s.size();++i)w+=g_MontserratGlyphs[GlyphFor((unsigned char)s[i])].advance;return w;}
+static bool InitTextFont(){
+ if(!dev)return false;
+ if(FAILED(dev->CreateTexture(MONTSERRAT_ATLAS_WIDTH,MONTSERRAT_ATLAS_HEIGHT,1,0,D3DFMT_A8R8G8B8,D3DPOOL_DEFAULT,&textTexture,0)))return false;
+ D3DLOCKED_RECT lock;if(FAILED(textTexture->LockRect(0,&lock,0,0)))return false;
+ for(int y=0;y<MONTSERRAT_ATLAS_HEIGHT;++y){
+  DWORD*dst=(DWORD*)((BYTE*)lock.pBits+y*lock.Pitch);
+  for(int x=0;x<MONTSERRAT_ATLAS_WIDTH;++x)dst[x]=g_MontserratPixels[y*MONTSERRAT_ATLAS_WIDTH+x];
+ }
+ textTexture->UnlockRect(0);return true;
+}
 static void Text(int x,int y,const std::string&s,DWORD c,int width=1200){
- if(!font)return; std::wstring w; for(size_t i=0;i<s.size();++i) w+=(unsigned char)s[i]<128?(wchar_t)(unsigned char)s[i]:L'?';
- RECT r={x,y,x+width,y+22}; font->DrawTextW(0,w.c_str(),-1,&r,DT_NOCLIP,c);
+ if(!dev||!textTexture)return;
+ std::vector<TextVertex> v;v.reserve(s.size()*6);int pen=x;
+ for(size_t i=0;i<s.size();++i){
+  const MontserratGlyph&g=g_MontserratGlyphs[GlyphFor((unsigned char)s[i])];
+  if(pen+g.advance>x+width)break;
+  if(g.w>0&&g.h>0){
+   float x0=(float)pen,x1=x0+g.w,y0=(float)(y+g.yOffset),y1=y0+g.h;
+   float u0=(float)g.x/(float)MONTSERRAT_ATLAS_WIDTH,v0=(float)g.y/(float)MONTSERRAT_ATLAS_HEIGHT;
+   float u1=(float)(g.x+g.w)/(float)MONTSERRAT_ATLAS_WIDTH,v1=(float)(g.y+g.h)/(float)MONTSERRAT_ATLAS_HEIGHT;
+   TextVertex q[6]={{x0,y0,0,1,c,u0,v0},{x1,y0,0,1,c,u1,v0},{x1,y1,0,1,c,u1,v1},{x0,y0,0,1,c,u0,v0},{x1,y1,0,1,c,u1,v1},{x0,y1,0,1,c,u0,v1}};
+   for(int k=0;k<6;++k)v.push_back(q[k]);
+  }
+  pen+=g.advance;
+ }
+ if(v.empty())return;
+ dev->SetTexture(0,textTexture);dev->SetVertexShader(0);dev->SetPixelShader(0);dev->SetFVF(TEXT_FVF);
+ dev->SetRenderState(D3DRS_ALPHABLENDENABLE,TRUE);dev->SetRenderState(D3DRS_SRCBLEND,D3DBLEND_SRCALPHA);dev->SetRenderState(D3DRS_DESTBLEND,D3DBLEND_INVSRCALPHA);
+ dev->SetTextureStageState(0,D3DTSS_COLOROP,D3DTOP_MODULATE);dev->SetTextureStageState(0,D3DTSS_COLORARG1,D3DTA_TEXTURE);dev->SetTextureStageState(0,D3DTSS_COLORARG2,D3DTA_DIFFUSE);
+ dev->SetTextureStageState(0,D3DTSS_ALPHAOP,D3DTOP_MODULATE);dev->SetTextureStageState(0,D3DTSS_ALPHAARG1,D3DTA_TEXTURE);dev->SetTextureStageState(0,D3DTSS_ALPHAARG2,D3DTA_DIFFUSE);
+ dev->SetSamplerState(0,D3DSAMP_MINFILTER,D3DTEXF_LINEAR);dev->SetSamplerState(0,D3DSAMP_MAGFILTER,D3DTEXF_LINEAR);
+ dev->DrawPrimitiveUP(D3DPT_TRIANGLELIST,(UINT)(v.size()/3),&v[0],sizeof(TextVertex));
+ dev->SetTexture(0,0);dev->SetRenderState(D3DRS_ALPHABLENDENABLE,FALSE);
 }
 static DWORD RGB(int r,int g,int b){return D3DCOLOR_XRGB(r,g,b);}
 static void Quad(float x,float y,float w,float h,DWORD c){
@@ -134,7 +169,7 @@ static void Render(){
   Quad(0,42,178,625,RGB(23,29,38));Text(14,56,"PROJECT",RGB(255,210,90));Text(22,88,"v  BASIC360",RGB(170,205,235));Text(34,116,"untitled.bas",focus==0&&selectedFile==0?RGB(255,210,90):RGB(235,235,240));Text(34,146,"hello.bas",focus==0&&selectedFile==1?RGB(255,210,90):RGB(180,190,205));Text(14,224,"WORKSPACE",RGB(255,210,90));Text(22,254,"Editor",focus==1?RGB(255,210,90):RGB(180,190,205));Text(22,282,"Graphics",focus==2?RGB(255,210,90):RGB(180,190,205));Text(22,310,"Console",focus==3?RGB(255,210,90):RGB(180,190,205));
   Quad(178,42,742,625,RGB(20,25,33));Quad(178,42,742,34,RGB(34,43,56));Text(194,50,filename.find("hello.bas")!=std::string::npos?"hello.bas":"untitled.bas",RGB(255,210,90));Text(320,50,dirty?"* modified":"saved",RGB(130,155,175));
   for(int i=0;i<23&&top+i<(int)code.size();++i){int y=86+i*23;if(top+i==cy)Quad(188,y-2,720,22,RGB(35,48,64));char n[16];sprintf(n,"%03d",top+i+1);Text(194,y,n,RGB(90,115,140));Text(244,y,code[top+i],RGB(225,230,238),680);}
-  if(focus==1&&!runMode)Text(244+cx*10,86+(cy-top)*23,"_",RGB(255,210,90));
+  if(focus==1&&!runMode)Text(244+TextWidth(code[cy].substr(0,cx)),86+(cy-top)*23,"_",RGB(255,210,90));
   if(consoleOpen){Quad(178,574,742,93,RGB(13,17,23));Text(194,582,"OUTPUT / CONSOLE",RGB(255,210,90));int st=(int)consoleLines.size()-3;if(st<0)st=0;for(int i=st;i<(int)consoleLines.size();++i)Text(194,606+(i-st)*19,consoleLines[i],RGB(205,220,230));}
   Quad(930,42,350,625,RGB(22,28,37));DrawPreview();DrawDocs();
   if(waiting){Quad(330,300,620,90,RGB(40,49,63));Edge(330,300,620,90,RGB(100,170,220));Text(350,318,prompt,RGB(255,255,255),580);Text(350,350,inputText+"_",RGB(255,210,90),580);}
@@ -182,6 +217,6 @@ int main(){
  _mkdir("Hdd1:\\Basic360");FILE*ex=fopen("Hdd1:\\Basic360\\hello.bas","rb");if(!ex){ex=fopen("Hdd1:\\Basic360\\hello.bas","wb");if(ex){const char*demo="# BASIC-360 3D collision demo\r\nvisible(\\"player\\", 0, 0, 0, 1, 1, 1)\r\nhitbox(\\"wall\\", 3, 0, 0, 1, 3, 5)\r\nstep = 0\r\nwhile step < 5:\r\n    move(\\"player\\", 1, 0, 0)\r\n    if collides(\\"player\\", \\"wall\\"):\r\n        print(\\"Collision!\\")\r\n        step = 5\r\n    else:\r\n        print(\\"Moving...\\")\r\n        step = step + 1\r\n";fwrite(demo,1,strlen(demo),ex);fclose(ex);}}else fclose(ex);code.push_back("# BASIC-360 graphical IDE");code.push_back("print(\"Hello from Xbox 360!\")");code.push_back("");projectFiles.push_back("untitled.bas");
  d3d=Direct3DCreate9(D3D_SDK_VERSION);if(!d3d)return 0;D3DPRESENT_PARAMETERS pp;ZeroMemory(&pp,sizeof(pp));pp.BackBufferWidth=1280;pp.BackBufferHeight=720;pp.BackBufferFormat=D3DFMT_X8R8G8B8;pp.BackBufferCount=1;pp.SwapEffect=D3DSWAPEFFECT_DISCARD;pp.Windowed=FALSE;pp.EnableAutoDepthStencil=TRUE;pp.AutoDepthStencilFormat=D3DFMT_D24S8;
  if(FAILED(d3d->CreateDevice(D3DADAPTER_DEFAULT,D3DDEVTYPE_HAL,0,D3DCREATE_HARDWARE_VERTEXPROCESSING,&pp,&dev)))return 0;
- D3DXCreateFontW(dev,17,0,FW_NORMAL,1,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,DEFAULT_QUALITY,DEFAULT_PITCH|FF_DONTCARE,L"Arial",&font);sceneRenderer.SetDevice(dev);
- while(alive){PumpInput();Render();Sleep(8);}if(font)font->Release();if(dev)dev->Release();if(d3d)d3d->Release();return 0;
+ if(!InitTextFont())return 0;sceneRenderer.SetDevice(dev);
+ while(alive){PumpInput();Render();Sleep(8);}if(textTexture)textTexture->Release();if(dev)dev->Release();if(d3d)d3d->Release();return 0;
 }
