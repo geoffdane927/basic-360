@@ -17,7 +17,7 @@ Collision reports overlap only. It does not automatically stop, slide, or bounce
 
 ## Optional physics
 
-Physics is not initialized for ordinary programs. The interpreter allocates PhysicsWorld only after a program explicitly executes physics_enable(). The same physics module supports 2D rectangle bodies and 3D box bodies.
+Physics is not initialized for ordinary programs. The physics code is linked into the XEX, but the interpreter allocates a PhysicsWorld object only after a program explicitly executes physics_enable(). The same physics module supports 2D rectangle bodies and 3D box bodies.
 
 The integrator updates velocity from gravity, applies simple drag/resistance, then updates position. 2D gravity points down; 3D gravity points toward negative Y. physics_ground(y) sets the floor coordinate. Ground contact clamps a body and cancels velocity into the floor. The system uses ordinary position/velocity integration, not Verlet integration. No simulation occurs until the program calls physics_step(dt).
 
