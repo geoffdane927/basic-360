@@ -70,7 +70,7 @@ static void DrawCube(){
  V3 p[8]={{-1,-1,-1},{-1,1,-1},{1,1,-1},{1,-1,-1},{-1,-1,1},{-1,1,1},{1,1,1},{1,-1,1}};
  int e[24]={0,1,1,2,2,3,3,0,4,5,5,6,6,7,7,4,0,4,1,5,2,6,3,7};V3 lines[24];for(int i=0;i<24;++i)lines[i]=p[e[i]];
  dev->DrawPrimitiveUP(D3DPT_LINELIST,12,lines,sizeof(V3));
- D3DXMATRIX id;D3DXMatrixIdentity(&id);dev->SetTransform(D3DTS_WORLD,&id);dev->SetTransform(D3DTS_VIEW,&id);dev->SetTransform(D3DTS_PROJECTION,&id);
+ D3DXMATRIX id;D3DXMatrixIdentity(&id);dev->SetTransform(D3DTS_WORLD,&id);dev->SetTransform(D3DTS_VIEW,&id);dev->SetTransform(D3DTS_PROJECTION,&id);dev->SetViewport(&oldvp);
 }
 static void DrawPreview(){
  Quad(930,360,340,306,RGB(12,18,25));Edge(930,360,340,306,RGB(70,125,170));Text(946,370,"GRAPHICS PREVIEW",RGB(255,210,90));
@@ -82,12 +82,17 @@ static void DrawPreview(){
  if(cubeRequested)DrawCube();else Text(946,635,"Run a script with cube(1) for 3D",RGB(125,145,165));
 }
 static void DrawDocs(){
- if(!docsOpen)return;Quad(930,48,340,292,RGB(27,33,43));Edge(930,48,340,292,RGB(70,125,170));
+ if(!docsOpen)return;
+ Quad(930,48,340,292,RGB(27,33,43));Edge(930,48,340,292,RGB(70,125,170));
  Text(948,60,"LANGUAGE REFERENCE",RGB(255,210,90),300);
- Text(948,94,"Variables",RGB(115,200,255));Text(948,118,"score = 10",RGB(225,230,238));Text(948,142,"name = \"Player\"",RGB(225,230,238));
- Text(948,180,"Output / input",RGB(115,200,255));Text(948,204,"print(\"Hello\")",RGB(225,230,238));Text(948,228,"name = input(\"Name? \")",RGB(225,230,238));
- Text(948,266,"Decisions and loops",RGB(115,200,255));Text(948,290,"if score > 5:",RGB(225,230,238));Text(948,314,"    print(\"Great\")",RGB(225,230,238));Text(948,338,"for i in range(10):",RGB(225,230,238));Text(948,362,"    print(i)",RGB(225,230,238));
- Text(948,250,"Graphics: clear_screen(), rect(), line(), circle(), cube()",RGB(115,200,255));
+ Text(948,94,"Variables / output",RGB(115,200,255));
+ Text(948,118,"score = 10   print(score)",RGB(225,230,238));
+ Text(948,142,"name = input(\"Name? \")",RGB(225,230,238));
+ Text(948,180,"Decisions / loops",RGB(115,200,255));
+ Text(948,204,"if score > 5:   for i in range(10):",RGB(225,230,238));
+ Text(948,240,"Graphics",RGB(115,200,255));
+ Text(948,264,"clear_screen()  rect(x,y,w,h)",RGB(225,230,238));
+ Text(948,288,"line(x1,y1,x2,y2)  circle(x,y,r)  cube(size)",RGB(225,230,238));
 }
 static void Render(){
  if(!dev)return;dev->Clear(0,0,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,RGB(15,19,26),1,0);
