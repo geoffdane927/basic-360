@@ -1,0 +1,46 @@
+# BASIC-360
+
+A lightweight Python-shaped BASIC interpreter and full-screen text editor for Xbox 360.
+
+This repository targets the Xbox 360 XDK (Visual Studio 2010 / Xbox 360 SDK). It is a native C++ XEX application: no Python runtime, scripting VM, or external assets are required.
+
+## Language
+
+```python
+name = input("What is your name? ")
+print("Hello, " + name)
+
+count = 0
+while count < 5:
+    print(count)
+    count = count + 1
+
+if count == 5:
+    print("Done!")
+```
+
+The interpreter is intentionally small and beginner-friendly: numbers, strings, variables, arithmetic, comparisons, print, input, if/else, while, for ... in range(...), sleep, clear, and comments. It uses Python-like indentation and syntax, but has a tiny BASIC-style built-in library rather than Python's runtime or standard library.
+
+## Build
+
+Open Basic360.sln in Visual Studio 2010 with the Xbox 360 XDK installed. Select Release | Xbox 360 and build. The output is default.xex.
+
+The XEX uses a Direct3D 9 text console, with a Nano-inspired editor, status bar, command prompt, and help screen. Connect a USB keyboard before launching. Controller navigation is also provided as a fallback.
+
+## Editor keys
+
+- F5: run the current program
+- F2: save
+- F3: open file
+- Ctrl+S: save
+- Ctrl+O: open
+- Ctrl+N: new file
+- Ctrl+Q: quit
+- F1: help
+- Esc: return from run/output view
+
+Programs are stored in the title's writable content area under game:\ where supported; the file browser also supports mounted Hdd1:\ and Usb0:\ roots.
+
+## Notes
+
+This is a native Xbox 360 title, not a Linux terminal application. The interface emulates a terminal/editor using a D3D text renderer. Keyboard support depends on the USB HID keyboard support exposed by the installed XDK/runtime; gamepad controls are included for navigation and editing fallback.
