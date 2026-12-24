@@ -13,6 +13,8 @@ BASIC-360 is a native C++ XEX targeting the Xbox 360 XDK (Visual Studio 2010 / X
 
 ## 3D scene API
 
+The renderer internals are explained in [docs/3D_RENDERER.md](docs/3D_RENDERER.md).
+
 The 3D system is deliberately small: objects are named boxes. `visible()` creates a wireframe object that is drawn and participates in collision. `hitbox()` creates an invisible collision box. Both use the same axis-aligned bounding-box (AABB) collision system.
 
 ```python
