@@ -11,7 +11,7 @@ import socket
 import sys
 import time
 
-PORT = 730
+PORTS = (730, 731)  # RGH xbdm.xex commonly uses 730; XDK monitors use 731.
 NAME_LOOKUP_PORT = 731
 
 
@@ -49,7 +49,16 @@ def resolve_host(host):
 
 class XBDM:
     def __init__(self, host, timeout=15):
-        self.sock = socket.create_connection((host, PORT), timeout=timeout)
+        self.sock = None
+        last_error = None
+        for port in PORTS:
+            try:
+                self.sock = socket.create_connection((host, port), timeout=timeout)
+                break
+            except OSError as exc:
+                last_error = exc
+        if self.sock is None:
+            raise last_error
         self.sock.settimeout(timeout)
         self.file = self.sock.makefile("rwb")
         greeting = self.line()
