@@ -43,6 +43,6 @@ The Visual Studio post-build step uploads `default.xex` over XBDM (TCP port 730)
 
 ## Build status
 
-Open Basic360.sln in Visual Studio 2010 with the Xbox 360 XDK. Select Release | Xbox 360; expected output is default.xex.
+Open Basic360.sln in Visual Studio 2010 with the Xbox 360 XDK installed. The solution now references the native VS2010 Basic360.vcxproj project (Xbox 360 platform, XDK toolset 2010-01); it no longer requires Visual Studio's automatic .vcproj conversion. Select Release | Xbox 360; expected output is default.xex. The older Basic360.vcproj has been removed so it cannot be opened accidentally.
 
 **This revision has not been compiled or tested on an Xbox 360.** The proprietary XDK is required. Controller polling, rendering, and physics behavior still need hardware verification.
