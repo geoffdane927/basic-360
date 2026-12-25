@@ -1,5 +1,4 @@
 #include <xtl.h>
-#include <xinput.h>
 #include <d3d9.h>
 #include <d3dx9.h>
 #include <direct.h>
