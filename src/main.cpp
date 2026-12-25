@@ -21,7 +21,7 @@
 static IDirect3D9* d3d=0; static IDirect3DDevice9* dev=0; static IDirect3DTexture9* textTexture=0;
 static std::vector<std::string> code, consoleLines;
 static std::string filename="Hdd1:\\Basic360\\untitled.bas", status="Ready";
-static int cx=0,cy=0,top=0,focus=1,selectedFile=0;
+static int cx=0,cy=0,top=0,focus=1;
 static bool alive=true,dirty=false,docsOpen=true,consoleOpen=true,runMode=false,waiting=false,ctrlDown=false;
 static std::string prompt,inputText;
 static DWORD lastButtons=0;
