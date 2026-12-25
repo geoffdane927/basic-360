@@ -17,19 +17,18 @@
 #pragma comment(lib,"d3dx9.lib")
 #pragma comment(lib,"xapilib.lib")
 
-static IDirect3D9* d3d=0; static IDirect3DDevice9* dev=0; static IDirect3DTexture9* textTexture=0;
+static IDirect3D9* d3d=0; static IDirect3DDevice9* dev=0;
 static std::vector<std::string> code, consoleLines;
 static std::string filename="Hdd1:\\Basic360\\untitled.bas", status="Ready";
 static int cx=0,cy=0,top=0,focus=1;
 static bool alive=true,dirty=false,docsOpen=true,consoleOpen=true,runMode=false,waiting=false,ctrlDown=false;
 static std::string prompt,inputText;
 static DWORD lastButtons=0;
-struct V2 { float x,y,z,rhw; DWORD color; };
-static const DWORD FVF2=D3DFVF_XYZRHW|D3DFVF_DIFFUSE;
-struct V3 { float x,y,z; };
-static const DWORD FVF3=D3DFVF_XYZ;
+struct V2 { float x,y,z; DWORD color; };
+static const DWORD FVF2=D3DFVF_XYZ|D3DFVF_DIFFUSE;
 static std::vector<std::string> projectFiles; static bool fileDialog=false; static int fileSelection=0,fileTop=0;
 static void PumpInput(); static void Render();
+static void Save();
 struct DrawCommand { std::string name; std::vector<double> a; };
 static std::vector<DrawCommand> drawCommands; static Renderer3D sceneRenderer; static PhysicsWorld* physicsWorld=0; static std::map<std::string,D3DXVECTOR3> physicsPrevious;
 static void Graphics(const std::string& name,const std::vector<double>& a){if(name=="clear"){drawCommands.clear();sceneRenderer.Clear();if(physicsWorld){delete physicsWorld;physicsWorld=0;}physicsPrevious.clear();}else if(name=="cube"){float q=(float)a[0];if(q<0.1f)q=0.1f;if(q>3.0f)q=3.0f;sceneRenderer.AddVisible("__cube",0,0,0,q*2,q*2,q*2);}else{DrawCommand c;c.name=name;c.a=a;drawCommands.push_back(c);if(drawCommands.size()>100)drawCommands.erase(drawCommands.begin(),drawCommands.begin()+drawCommands.size()-100);}}
@@ -73,51 +72,46 @@ static double Gamepad(const std::string&name){
 }
 
 
-struct TextVertex { float x,y,z,rhw; DWORD color; float u,v; };
-static const DWORD TEXT_FVF=D3DFVF_XYZRHW|D3DFVF_DIFFUSE|D3DFVF_TEX1;
+struct TextVertex { float x,y,z; DWORD color; };
+static const DWORD TEXT_FVF=D3DFVF_XYZ|D3DFVF_DIFFUSE;
+static V2 ScreenVertex(float x,float y,DWORD c){return V2{(x/1280.0f)*2.0f-1.0f,1.0f-(y/720.0f)*2.0f,0.0f,c};}
 static int GlyphFor(unsigned char ch){if(ch<32||ch>126)ch='?';return (int)ch-32;}
 static int TextWidth(const std::string&s){int w=0;for(size_t i=0;i<s.size();++i)w+=g_MontserratGlyphs[GlyphFor((unsigned char)s[i])].advance;return w;}
-static bool InitTextFont(){
- if(!dev)return false;
- if(FAILED(dev->CreateTexture(MONTSERRAT_ATLAS_WIDTH,MONTSERRAT_ATLAS_HEIGHT,1,0,D3DFMT_A8R8G8B8,D3DPOOL_DEFAULT,&textTexture,0)))return false;
- D3DLOCKED_RECT lock;if(FAILED(textTexture->LockRect(0,&lock,0,0)))return false;
- for(int y=0;y<MONTSERRAT_ATLAS_HEIGHT;++y){
-  DWORD*dst=(DWORD*)((BYTE*)lock.pBits+y*lock.Pitch);
-  for(int x=0;x<MONTSERRAT_ATLAS_WIDTH;++x)dst[x]=g_MontserratPixels[y*MONTSERRAT_ATLAS_WIDTH+x];
- }
- textTexture->UnlockRect(0);return true;
-}
+static bool InitTextFont(){return true;}
 static void Text(int x,int y,const std::string&s,DWORD c,int width=1200){
- if(!dev||!textTexture)return;
- std::vector<TextVertex> v;v.reserve(s.size()*6);int pen=x;
+ if(!dev)return;
+ std::vector<TextVertex> v;
+ int pen=x;
  for(size_t i=0;i<s.size();++i){
   const MontserratGlyph&g=g_MontserratGlyphs[GlyphFor((unsigned char)s[i])];
   if(pen+g.advance>x+width)break;
-  if(g.w>0&&g.h>0){
-   float x0=(float)pen,x1=x0+g.w,y0=(float)(y+g.yOffset),y1=y0+g.h;
-   float u0=(float)g.x/(float)MONTSERRAT_ATLAS_WIDTH,v0=(float)g.y/(float)MONTSERRAT_ATLAS_HEIGHT;
-   float u1=(float)(g.x+g.w)/(float)MONTSERRAT_ATLAS_WIDTH,v1=(float)(g.y+g.h)/(float)MONTSERRAT_ATLAS_HEIGHT;
-   TextVertex q[6]={{x0,y0,0,1,c,u0,v0},{x1,y0,0,1,c,u1,v0},{x1,y1,0,1,c,u1,v1},{x0,y0,0,1,c,u0,v0},{x1,y1,0,1,c,u1,v1},{x0,y1,0,1,c,u0,v1}};
-   for(int k=0;k<6;++k)v.push_back(q[k]);
+  for(int gy=0;gy<g.h;++gy){
+   for(int gx=0;gx<g.w;++gx){
+    DWORD source=g_MontserratPixels[(g.y+gy)*MONTSERRAT_ATLAS_WIDTH+g.x+gx];
+    unsigned int alpha=(source>>24)&255;
+    if(alpha<24)continue;
+    DWORD pixel=(c&0x00FFFFFF)|((alpha*((c>>24)&255)/255)<<24);
+    float px=(float)(pen+gx),py=(float)(y+g.yOffset+gy);
+    V2 a=ScreenVertex(px,py,pixel),b=ScreenVertex(px+1,py,pixel),d=ScreenVertex(px+1,py+1,pixel),e=ScreenVertex(px,py+1,pixel);
+    TextVertex q[6]={{a.x,a.y,a.z,a.color},{b.x,b.y,b.z,b.color},{d.x,d.y,d.z,d.color},{a.x,a.y,a.z,a.color},{d.x,d.y,d.z,d.color},{e.x,e.y,e.z,e.color}};
+    for(int k=0;k<6;++k)v.push_back(q[k]);
+   }
   }
   pen+=g.advance;
  }
  if(v.empty())return;
- dev->SetTexture(0,textTexture);dev->SetVertexShader(0);dev->SetPixelShader(0);dev->SetFVF(TEXT_FVF);
+ dev->SetVertexShader(0);dev->SetPixelShader(0);dev->SetFVF(TEXT_FVF);
  dev->SetRenderState(D3DRS_ALPHABLENDENABLE,TRUE);dev->SetRenderState(D3DRS_SRCBLEND,D3DBLEND_SRCALPHA);dev->SetRenderState(D3DRS_DESTBLEND,D3DBLEND_INVSRCALPHA);
- dev->SetTextureStageState(0,D3DTSS_COLOROP,D3DTOP_MODULATE);dev->SetTextureStageState(0,D3DTSS_COLORARG1,D3DTA_TEXTURE);dev->SetTextureStageState(0,D3DTSS_COLORARG2,D3DTA_DIFFUSE);
- dev->SetTextureStageState(0,D3DTSS_ALPHAOP,D3DTOP_MODULATE);dev->SetTextureStageState(0,D3DTSS_ALPHAARG1,D3DTA_TEXTURE);dev->SetTextureStageState(0,D3DTSS_ALPHAARG2,D3DTA_DIFFUSE);
- dev->SetSamplerState(0,D3DSAMP_MINFILTER,D3DTEXF_LINEAR);dev->SetSamplerState(0,D3DSAMP_MAGFILTER,D3DTEXF_LINEAR);
  dev->DrawPrimitiveUP(D3DPT_TRIANGLELIST,(UINT)(v.size()/3),&v[0],sizeof(TextVertex));
- dev->SetTexture(0,0);dev->SetRenderState(D3DRS_ALPHABLENDENABLE,FALSE);
+ dev->SetRenderState(D3DRS_ALPHABLENDENABLE,FALSE);
 }
 static DWORD RGB(int r,int g,int b){return D3DCOLOR_XRGB(r,g,b);}
 static void Quad(float x,float y,float w,float h,DWORD c){
- V2 v[6]={{x,y,0,1,c},{x+w,y,0,1,c},{x+w,y+h,0,1,c},{x,y,0,1,c},{x+w,y+h,0,1,c},{x,y+h,0,1,c}};
+ V2 v[6]={ScreenVertex(x,y,c),ScreenVertex(x+w,y,c),ScreenVertex(x+w,y+h,c),ScreenVertex(x,y,c),ScreenVertex(x+w,y+h,c),ScreenVertex(x,y+h,c)};
  dev->SetVertexShader(0);dev->SetPixelShader(0);dev->SetFVF(FVF2);dev->DrawPrimitiveUP(D3DPT_TRIANGLELIST,2,v,sizeof(V2));
 }
 static void Edge(float x,float y,float w,float h,DWORD c){
- V2 v[8]={{x,y,0,1,c},{x+w,y,0,1,c},{x+w,y,0,1,c},{x+w,y+h,0,1,c},{x+w,y+h,0,1,c},{x,y+h,0,1,c},{x,y+h,0,1,c},{x,y,0,1,c}};
+ V2 v[8]={ScreenVertex(x,y,c),ScreenVertex(x+w,y,c),ScreenVertex(x+w,y,c),ScreenVertex(x+w,y+h,c),ScreenVertex(x+w,y+h,c),ScreenVertex(x,y+h,c),ScreenVertex(x,y+h,c),ScreenVertex(x,y,c)};
  dev->SetFVF(FVF2);dev->DrawPrimitiveUP(D3DPT_LINELIST,4,v,sizeof(V2));
 }
 static void AddConsole(const std::string&s){std::istringstream in(s);std::string l;while(std::getline(in,l))consoleLines.push_back(l);if(consoleLines.size()>80)consoleLines.erase(consoleLines.begin(),consoleLines.begin()+consoleLines.size()-80);}
@@ -180,8 +174,8 @@ static void DrawPreview(){
  Quad(930,360,340,306,RGB(12,18,25));Edge(930,360,340,306,RGB(70,125,170));Text(946,370,"GRAPHICS PREVIEW",RGB(255,210,90));
  for(size_t i=0;i<drawCommands.size();++i){DrawCommand &c=drawCommands[i];
   if(c.name=="rect"){float x=(float)c.a[0],y=(float)c.a[1],w=(float)c.a[2],h=(float)c.a[3];Quad(940+x,400+y,w,h,RGB(65,160,225));}
-  else if(c.name=="line"){V2 v[2]={{940+(float)c.a[0],400+(float)c.a[1],0,1,RGB(245,190,70)},{940+(float)c.a[2],400+(float)c.a[3],0,1,RGB(245,190,70)}};dev->SetFVF(FVF2);dev->DrawPrimitiveUP(D3DPT_LINELIST,1,v,sizeof(V2));}
-  else if(c.name=="circle"){float x=940+(float)c.a[0],y=400+(float)c.a[1],r=(float)c.a[2];for(int j=0;j<32;++j){float a=j*6.2831853f/32,b=(j+1)*6.2831853f/32;V2 v[2]={{x+cosf(a)*r,y+sinf(a)*r,0,1,RGB(90,220,150)},{x+cosf(b)*r,y+sinf(b)*r,0,1,RGB(90,220,150)}};dev->SetFVF(FVF2);dev->DrawPrimitiveUP(D3DPT_LINELIST,1,v,sizeof(V2));}}
+  else if(c.name=="line"){V2 v[2]={ScreenVertex(940+(float)c.a[0],400+(float)c.a[1],RGB(245,190,70)),ScreenVertex(940+(float)c.a[2],400+(float)c.a[3],RGB(245,190,70))};dev->SetFVF(FVF2);dev->DrawPrimitiveUP(D3DPT_LINELIST,1,v,sizeof(V2));}
+  else if(c.name=="circle"){float x=940+(float)c.a[0],y=400+(float)c.a[1],r=(float)c.a[2];for(int j=0;j<32;++j){float a=j*6.2831853f/32,b=(j+1)*6.2831853f/32;V2 v[2]={ScreenVertex(x+cosf(a)*r,y+sinf(a)*r,RGB(90,220,150)),ScreenVertex(x+cosf(b)*r,y+sinf(b)*r,RGB(90,220,150))};dev->SetFVF(FVF2);dev->DrawPrimitiveUP(D3DPT_LINELIST,1,v,sizeof(V2));}}
  }
  if(physicsWorld){for(int pi=0;pi<physicsWorld->Count();++pi){const PhysicsWorld::Body&b=physicsWorld->Get(pi);if(b.is2D)Quad(940+b.x-b.w*0.5f,400+b.y-b.h*0.5f,b.w,b.h,RGB(90,220,150));}}
  D3DVIEWPORT9 vp;vp.X=930;vp.Y=400;vp.Width=340;vp.Height=266;vp.MinZ=0.0f;vp.MaxZ=1.0f;sceneRenderer.Draw(vp);
@@ -262,5 +256,5 @@ int main(){
  d3d=Direct3DCreate9(D3D_SDK_VERSION);if(!d3d)return 0;D3DPRESENT_PARAMETERS pp;ZeroMemory(&pp,sizeof(pp));pp.BackBufferWidth=1280;pp.BackBufferHeight=720;pp.BackBufferFormat=D3DFMT_X8R8G8B8;pp.BackBufferCount=1;pp.SwapEffect=D3DSWAPEFFECT_DISCARD;pp.Windowed=FALSE;pp.EnableAutoDepthStencil=TRUE;pp.AutoDepthStencilFormat=D3DFMT_D24S8;
  if(FAILED(d3d->CreateDevice(D3DADAPTER_DEFAULT,D3DDEVTYPE_HAL,0,D3DCREATE_HARDWARE_VERTEXPROCESSING,&pp,&dev)))return 0;
  if(!InitTextFont())return 0;sceneRenderer.SetDevice(dev);
- while(alive){PumpInput();Render();Sleep(8);}if(textTexture)textTexture->Release();if(dev)dev->Release();if(d3d)d3d->Release();return 0;
+ while(alive){PumpInput();Render();Sleep(8);}if(dev)dev->Release();if(d3d)d3d->Release();return 0;
 }
