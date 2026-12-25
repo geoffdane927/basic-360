@@ -1,3 +1,4 @@
+#include <xtl.h>
 #include "interpreter.h"
 #include <cstdlib>
 #include <cstdio>
@@ -6,7 +7,6 @@
 #include <sstream>
 #include <cctype>
 #include <algorithm>
-#include <xtl.h>
 BasicInterpreter::Value BasicInterpreter::Value::Num(double n){Value v;v.kind=NUMBER;v.number=n;return v;}
 BasicInterpreter::Value BasicInterpreter::Value::Str(const std::string&s){Value v;v.kind=STRING;v.string=s;return v;}
 BasicInterpreter::Value BasicInterpreter::Value::Bool(bool b){Value v;v.kind=BOOLEAN;v.boolean=b;return v;}
