@@ -160,12 +160,19 @@ static void Load(){
  std::vector<std::string> loaded;char b[512];while(fgets(b,sizeof(b),f)){std::string s=b;while(!s.empty()&&(s[s.size()-1]=='\n'||s[s.size()-1]=='\r'))s.erase(s.size()-1);loaded.push_back(s);}fclose(f);
  code.swap(loaded);if(code.empty())code.push_back("");cx=cy=top=0;dirty=false;status="Loaded "+filename;
 }
+static bool ConfirmDocumentChange(const std::string&action){
+ if(!dirty)return true;
+ std::string answer=Input("Save changes before "+action+"? y/n");
+ if(answer=="y"||answer=="Y"){Save();if(dirty){status="Could not save - action cancelled";return false;}return true;}
+ if(answer=="n"||answer=="N")return true;
+ status="Cancelled";return false;
+}
 static void OpenSelectedFile(){
  if(projectFiles.empty()||projectFiles[fileSelection]=="(no .bas files)"){status="No BASIC files found";fileDialog=false;return;}
  filename="Hdd1:\\Basic360\\"+projectFiles[fileSelection];fileDialog=false;Load();
 }
-static void OpenDialog(){RefreshFileList();fileDialog=true;fileSelection=0;fileTop=0;status="Choose a .bas file and press A/Enter";}
-static void NewFile(){fileDialog=false;code.clear();code.push_back("");cx=cy=top=0;dirty=false;filename.clear();status="New file - use Save to name it";}
+static void OpenDialog(){if(!ConfirmDocumentChange("opening another file"))return;RefreshFileList();fileDialog=true;fileSelection=0;fileTop=0;status="Choose a .bas file and press A/Enter";}
+static void NewFile(){if(!ConfirmDocumentChange("creating a new file"))return;fileDialog=false;code.clear();code.push_back("");cx=cy=top=0;dirty=false;filename.clear();status="New file - use Save to name it";}
 static void Insert(char c){while(cy>=(int)code.size())code.push_back("");std::string&s=code[cy];if(cx>(int)s.size())cx=(int)s.size();s.insert(s.begin()+cx,c);++cx;dirty=true;}
 static void Back(){if(cy>=(int)code.size())return;if(cx>0){code[cy].erase(cx-1,1);--cx;}else if(cy>0){cx=(int)code[cy-1].size();code[cy-1]+=code[cy];code.erase(code.begin()+cy);--cy;}dirty=true;}
 static void Newline(){while(cy>=(int)code.size())code.push_back("");std::string tail=code[cy].substr(cx);code[cy].erase(cx);int indent=0;while(indent<(int)code[cy].size()&&code[cy][indent]==' ')++indent;if(code[cy].find(':')!=std::string::npos)indent+=4;code.insert(code.begin()+cy+1,tail);++cy;cx=0;for(int i=0;i<indent;++i)Insert(' ');dirty=true;}
