@@ -219,8 +219,8 @@ static void Activate(){if(focus==0){filename=selectedFile==0?"Hdd1:\\Basic360\\u
 static void Controller(){
  for(DWORD p=0;p<4;++p){XINPUT_STATE s;if(XInputGetState(p,&s)!=ERROR_SUCCESS)continue;DWORD b=s.Gamepad.wButtons,edge=b&~lastButtons;lastButtons=b;
   if(fileDialog){if(edge&XINPUT_GAMEPAD_DPAD_UP&&fileSelection>0)--fileSelection;if(edge&XINPUT_GAMEPAD_DPAD_DOWN&&fileSelection+1<(int)projectFiles.size())++fileSelection;if(edge&XINPUT_GAMEPAD_A)OpenSelectedFile();if(edge&XINPUT_GAMEPAD_B){fileDialog=false;status="Open cancelled";}continue;}
-  if(edge&XINPUT_GAMEPAD_DPAD_UP){if(focus==0)selectedFile=selectedFile?0:1;else if(focus==1&&cy>0){--cy;if(cx>(int)code[cy].size())cx=(int)code[cy].size();KeepCursorVisible();}else focus=(focus+3)%4;}
-  if(edge&XINPUT_GAMEPAD_DPAD_DOWN){if(focus==0)selectedFile=selectedFile?0:1;else if(focus==1&&cy+1<(int)code.size()){++cy;if(cx>(int)code[cy].size())cx=(int)code[cy].size();KeepCursorVisible();}else focus=(focus+1)%4;}
+  if(edge&XINPUT_GAMEPAD_DPAD_UP){if(focus==0){if(fileSelection>0)--fileSelection;}else if(focus==1&&cy>0){--cy;if(cx>(int)code[cy].size())cx=(int)code[cy].size();KeepCursorVisible();}else focus=(focus+3)%4;}
+  if(edge&XINPUT_GAMEPAD_DPAD_DOWN){if(focus==0){if(fileSelection+1<(int)projectFiles.size())++fileSelection;}else if(focus==1&&cy+1<(int)code.size()){++cy;if(cx>(int)code[cy].size())cx=(int)code[cy].size();KeepCursorVisible();}else focus=(focus+1)%4;}
   if(edge&XINPUT_GAMEPAD_DPAD_LEFT){if(focus==1&&cx>0)--cx;else if(focus==1)focus=0;else focus=(focus+3)%4;}
   if(edge&XINPUT_GAMEPAD_DPAD_RIGHT){if(focus==1&&cx<(int)code[cy].size())++cx;else if(focus==1)focus=2;else focus=(focus+1)%4;}
   if(edge&XINPUT_GAMEPAD_A)Activate();
