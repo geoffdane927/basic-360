@@ -135,7 +135,7 @@ static void SaveAs(){
  if(name.size()<4||name.substr(name.size()-4)!=".bas")name+=".bas";
  if(!ValidFileName(name)){status="Invalid filename - use letters, numbers, - and _";return;}
  _mkdir("Hdd1:\\Basic360");
- filename="Hdd1:\\Basic360\"+name;
+ filename="Hdd1:\\Basic360\\"+name;
  Save();
 }
 static void Save(){
@@ -162,7 +162,7 @@ static bool ConfirmDocumentChange(const std::string&action){
 }
 static void OpenSelectedFile(){
  if(projectFiles.empty()||projectFiles[fileSelection]=="(no .bas files)"){status="No BASIC files found";fileDialog=false;return;}
- filename="Hdd1:\\Basic360\"+projectFiles[fileSelection];fileDialog=false;Load();
+ filename="Hdd1:\\Basic360\\"+projectFiles[fileSelection];fileDialog=false;Load();
 }
 static void OpenDialog(){if(!ConfirmDocumentChange("opening another file"))return;RefreshFileList();fileDialog=true;fileSelection=0;fileTop=0;status="Choose a .bas file and press A/Enter";}
 static void NewFile(){if(!ConfirmDocumentChange("creating a new file"))return;fileDialog=false;code.clear();code.push_back("");cx=cy=top=0;dirty=false;filename.clear();status="New file - use Save to name it";}
