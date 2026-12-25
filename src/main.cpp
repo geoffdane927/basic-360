@@ -74,7 +74,7 @@ static double Gamepad(const std::string&name){
 
 struct TextVertex { float x,y,z; DWORD color; };
 static const DWORD TEXT_FVF=D3DFVF_XYZ|D3DFVF_DIFFUSE;
-static V2 ScreenVertex(float x,float y,DWORD c){return V2{(x/1280.0f)*2.0f-1.0f,1.0f-(y/720.0f)*2.0f,0.0f,c};}
+static V2 ScreenVertex(float x,float y,DWORD c){V2 v;v.x=(x/1280.0f)*2.0f-1.0f;v.y=1.0f-(y/720.0f)*2.0f;v.z=0.0f;v.color=c;return v;}
 static int GlyphFor(unsigned char ch){if(ch<32||ch>126)ch='?';return (int)ch-32;}
 static int TextWidth(const std::string&s){int w=0;for(size_t i=0;i<s.size();++i)w+=g_MontserratGlyphs[GlyphFor((unsigned char)s[i])].advance;return w;}
 static bool InitTextFont(){return true;}
@@ -135,7 +135,7 @@ static void SaveAs(){
  if(name.size()<4||name.substr(name.size()-4)!=".bas")name+=".bas";
  if(!ValidFileName(name)){status="Invalid filename - use letters, numbers, - and _";return;}
  _mkdir("Hdd1:\\Basic360");
- filename="Hdd1:\\Basic360\\"+name;
+ filename="Hdd1:\\Basic360\"+name;
  Save();
 }
 static void Save(){
@@ -162,7 +162,7 @@ static bool ConfirmDocumentChange(const std::string&action){
 }
 static void OpenSelectedFile(){
  if(projectFiles.empty()||projectFiles[fileSelection]=="(no .bas files)"){status="No BASIC files found";fileDialog=false;return;}
- filename="Hdd1:\\Basic360\\"+projectFiles[fileSelection];fileDialog=false;Load();
+ filename="Hdd1:\\Basic360\"+projectFiles[fileSelection];fileDialog=false;Load();
 }
 static void OpenDialog(){if(!ConfirmDocumentChange("opening another file"))return;RefreshFileList();fileDialog=true;fileSelection=0;fileTop=0;status="Choose a .bas file and press A/Enter";}
 static void NewFile(){if(!ConfirmDocumentChange("creating a new file"))return;fileDialog=false;code.clear();code.push_back("");cx=cy=top=0;dirty=false;filename.clear();status="New file - use Save to name it";}
@@ -252,7 +252,7 @@ static void PumpInput(){
  }}
 }
 int main(){
- _mkdir("Hdd1:\\Basic360");FILE*ex=fopen("Hdd1:\\Basic360\\hello.bas","rb");if(!ex){ex=fopen("Hdd1:\\Basic360\\hello.bas","wb");if(ex){const char*demo="# BASIC-360 3D collision demo\r\nvisible(\\"player\\", 0, 0, 0, 1, 1, 1)\r\nhitbox(\\"wall\\", 3, 0, 0, 1, 3, 5)\r\nstep = 0\r\nwhile step < 5:\r\n    move(\\"player\\", 1, 0, 0)\r\n    if collides(\\"player\\", \\"wall\\"):\r\n        print(\\"Collision!\\")\r\n        step = 5\r\n    else:\r\n        print(\\"Moving...\\")\r\n        step = step + 1\r\n";fwrite(demo,1,strlen(demo),ex);fclose(ex);}}else fclose(ex);code.push_back("# BASIC-360 graphical IDE");code.push_back("print(\"Hello from Xbox 360!\")");code.push_back("");RefreshFileList();
+ _mkdir("Hdd1:\\Basic360");FILE*ex=fopen("Hdd1:\\Basic360\\hello.bas","rb");if(!ex){ex=fopen("Hdd1:\\Basic360\\hello.bas","wb");if(ex){const char*demo="# BASIC-360 3D collision demo\r\nvisible(\"player\", 0, 0, 0, 1, 1, 1)\r\nhitbox(\"wall\", 3, 0, 0, 1, 3, 5)\r\nstep = 0\r\nwhile step < 5:\r\n    move(\"player\", 1, 0, 0)\r\n    if collides(\"player\", \"wall\"):\r\n        print(\"Collision!\")\r\n        step = 5\r\n    else:\r\n        print(\"Moving...\")\r\n        step = step + 1\r\n";fwrite(demo,1,strlen(demo),ex);fclose(ex);}}else fclose(ex);code.push_back("# BASIC-360 graphical IDE");code.push_back("print(\"Hello from Xbox 360!\")");code.push_back("");RefreshFileList();
  d3d=Direct3DCreate9(D3D_SDK_VERSION);if(!d3d)return 0;D3DPRESENT_PARAMETERS pp;ZeroMemory(&pp,sizeof(pp));pp.BackBufferWidth=1280;pp.BackBufferHeight=720;pp.BackBufferFormat=D3DFMT_X8R8G8B8;pp.BackBufferCount=1;pp.SwapEffect=D3DSWAPEFFECT_DISCARD;pp.Windowed=FALSE;pp.EnableAutoDepthStencil=TRUE;pp.AutoDepthStencilFormat=D3DFMT_D24S8;
  if(FAILED(d3d->CreateDevice(D3DADAPTER_DEFAULT,D3DDEVTYPE_HAL,0,D3DCREATE_HARDWARE_VERTEXPROCESSING,&pp,&dev)))return 0;
  if(!InitTextFont())return 0;sceneRenderer.SetDevice(dev);
