@@ -193,7 +193,9 @@ static void DrawDocs(){
  Text(948,240,"3D scene",RGB(115,200,255));
  Text(948,264,"visible(name,x,y,z,w,h,d)",RGB(225,230,238));
  Text(948,288,"hitbox(...)  move(name,dx,dy,dz)",RGB(225,230,238));
- Text(948,312,"collides(a,b)  remove(name)",RGB(225,230,238));\n Text(948,342,"Input: button(\"A\") / button(\"LX\")",RGB(115,200,255));\n Text(948,366,"Physics: physics_enable(); physics_step(dt)",RGB(225,230,238));
+ Text(948,312,"collides(a,b)  remove(name)",RGB(225,230,238));
+ Text(948,342,"Input: button(\"A\") / button(\"LX\")",RGB(115,200,255));
+ Text(948,366,"Physics: physics_enable(); physics_step(dt)",RGB(225,230,238));
 }
 static void Render(){
  if(!dev)return;dev->Clear(0,0,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,RGB(15,19,26),1,0);
