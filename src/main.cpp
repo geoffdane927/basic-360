@@ -29,7 +29,7 @@ struct V2 { float x,y,z,rhw; DWORD color; };
 static const DWORD FVF2=D3DFVF_XYZRHW|D3DFVF_DIFFUSE;
 struct V3 { float x,y,z; };
 static const DWORD FVF3=D3DFVF_XYZ;
-static std::vector<std::string> projectFiles;
+static std::vector<std::string> projectFiles; static bool fileDialog=false; static int fileSelection=0;
 static void PumpInput(); static void Render();
 struct DrawCommand { std::string name; std::vector<double> a; };
 static std::vector<DrawCommand> drawCommands; static Renderer3D sceneRenderer; static PhysicsWorld* physicsWorld=0; static std::map<std::string,D3DXVECTOR3> physicsPrevious;
@@ -124,15 +124,47 @@ static void Edge(float x,float y,float w,float h,DWORD c){
 static void AddConsole(const std::string&s){std::istringstream in(s);std::string l;while(std::getline(in,l))consoleLines.push_back(l);if(consoleLines.size()>80)consoleLines.erase(consoleLines.begin(),consoleLines.begin()+consoleLines.size()-80);}
 static std::string Output(const std::string&s,bool clear){if(clear){consoleLines.clear();return "";}AddConsole(s);return "";}
 static std::string Input(const std::string&p){prompt=p;inputText.clear();waiting=true;while(waiting&&alive){PumpInput();Render();Sleep(10);}return inputText;}
+static void RefreshFileList(){
+ projectFiles.clear();WIN32_FIND_DATAA fd;HANDLE h=FindFirstFileA("Hdd1:\\Basic360\\*.bas",&fd);
+ if(h!=INVALID_HANDLE_VALUE){do{if(!(fd.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY))projectFiles.push_back(fd.cFileName);}while(FindNextFileA(h,&fd));FindClose(h);}
+ if(projectFiles.empty())projectFiles.push_back("(no .bas files)");
+ if(fileSelection>=(int)projectFiles.size())fileSelection=(int)projectFiles.size()-1;
+ if(fileSelection<0)fileSelection=0;
+}
+static bool ValidFileName(const std::string&name){
+ if(name.empty()||name=="."||name==".."||name.find_first_of("\\/:*?\"<>|")!=std::string::npos)return false;
+ return name.size()<=48;
+}
+static void SaveAs(){
+ std::string name=Input("Save as (filename.bas):");
+ if(name.empty()){status="Save cancelled";return;}
+ if(name.size()<4||name.substr(name.size()-4)!=".bas")name+=".bas";
+ if(!ValidFileName(name)){status="Invalid filename - use letters, numbers, - and _";return;}
+ _mkdir("Hdd1:\\Basic360");
+ filename="Hdd1:\\Basic360\\"+name;
+ Save();
+}
 static void Save(){
- FILE*f=fopen(filename.c_str(),"wb");if(!f){status="Save failed - check storage device";return;}
- for(size_t i=0;i<code.size();++i){fwrite(code[i].c_str(),1,code[i].size(),f);fwrite("\r\n",1,2,f);}fclose(f);dirty=false;status="Saved "+filename;
+ if(filename.empty()){SaveAs();return;}
+ _mkdir("Hdd1:\\Basic360");
+ FILE*f=fopen(filename.c_str(),"wb");if(!f){status="Save failed - check Hdd1:\\Basic360";return;}
+ bool ok=true;
+ for(size_t i=0;i<code.size();++i){if(fwrite(code[i].c_str(),1,code[i].size(),f)!=code[i].size()||fwrite("\r\n",1,2,f)!=2){ok=false;break;}}
+ if(fclose(f)!=0)ok=false;
+ if(!ok){status="Save failed while writing file";return;}
+ dirty=false;status="Saved "+filename;RefreshFileList();
 }
 static void Load(){
  FILE*f=fopen(filename.c_str(),"rb");if(!f){status="File not found: "+filename;return;}
- code.clear();char b[512];while(fgets(b,sizeof(b),f)){std::string s=b;while(!s.empty()&&(s[s.size()-1]=='\n'||s[s.size()-1]=='\r'))s.erase(s.size()-1);code.push_back(s);}fclose(f);if(code.empty())code.push_back("");cx=cy=top=0;dirty=false;status="Loaded "+filename;
+ std::vector<std::string> loaded;char b[512];while(fgets(b,sizeof(b),f)){std::string s=b;while(!s.empty()&&(s[s.size()-1]=='\n'||s[s.size()-1]=='\r'))s.erase(s.size()-1);loaded.push_back(s);}fclose(f);
+ code.swap(loaded);if(code.empty())code.push_back("");cx=cy=top=0;dirty=false;status="Loaded "+filename;
 }
-static void NewFile(){code.clear();code.push_back("");cx=cy=top=0;dirty=false;filename="Hdd1:\\Basic360\\untitled.bas";status="New file";}
+static void OpenSelectedFile(){
+ if(projectFiles.empty()||projectFiles[fileSelection]=="(no .bas files)"){status="No BASIC files found";fileDialog=false;return;}
+ filename="Hdd1:\\Basic360\\"+projectFiles[fileSelection];fileDialog=false;Load();
+}
+static void OpenDialog(){RefreshFileList();fileDialog=true;fileSelection=0;status="Choose a .bas file and press A/Enter";}
+static void NewFile(){code.clear();code.push_back("");cx=cy=top=0;dirty=false;filename.clear();status="New file - use Save to name it";}
 static void Insert(char c){while(cy>=(int)code.size())code.push_back("");std::string&s=code[cy];if(cx>(int)s.size())cx=(int)s.size();s.insert(s.begin()+cx,c);++cx;dirty=true;}
 static void Back(){if(cy>=(int)code.size())return;if(cx>0){code[cy].erase(cx-1,1);--cx;}else if(cy>0){cx=(int)code[cy-1].size();code[cy-1]+=code[cy];code.erase(code.begin()+cy);--cy;}dirty=true;}
 static void Newline(){while(cy>=(int)code.size())code.push_back("");std::string tail=code[cy].substr(cx);code[cy].erase(cx);int indent=0;while(indent<(int)code[cy].size()&&code[cy][indent]==' ')++indent;if(code[cy].find(':')!=std::string::npos)indent+=4;code.insert(code.begin()+cy+1,tail);++cy;cx=0;for(int i=0;i<indent;++i)Insert(' ');dirty=true;}
@@ -165,8 +197,8 @@ static void DrawDocs(){
 static void Render(){
  if(!dev)return;dev->Clear(0,0,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,RGB(15,19,26),1,0);
  if(SUCCEEDED(dev->BeginScene())){
-  Quad(0,0,1280,42,RGB(29,39,52));Text(16,10,"BASIC-360",RGB(255,210,90));Text(170,10,"File   Edit   Run   View   Help",RGB(205,215,230));Text(900,10,"A: Select   B: Back   LB/RB: Panel",RGB(130,190,230));
-  Quad(0,42,178,625,RGB(23,29,38));Text(14,56,"PROJECT",RGB(255,210,90));Text(22,88,"v  BASIC360",RGB(170,205,235));Text(34,116,"untitled.bas",focus==0&&selectedFile==0?RGB(255,210,90):RGB(235,235,240));Text(34,146,"hello.bas",focus==0&&selectedFile==1?RGB(255,210,90):RGB(180,190,205));Text(14,224,"WORKSPACE",RGB(255,210,90));Text(22,254,"Editor",focus==1?RGB(255,210,90):RGB(180,190,205));Text(22,282,"Graphics",focus==2?RGB(255,210,90):RGB(180,190,205));Text(22,310,"Console",focus==3?RGB(255,210,90):RGB(180,190,205));
+  Quad(0,0,1280,42,RGB(29,39,52));Text(16,10,"BASIC-360",RGB(255,210,90));Text(170,10,"File: New Ctrl+N  Open F3  Save F2   Run F5",RGB(205,215,230));Text(900,10,"A: Select   B: Back   LB/RB: Panel",RGB(130,190,230));
+  Quad(0,42,178,625,RGB(23,29,38));Text(14,56,"PROJECT",RGB(255,210,90));Text(22,88,"v  BASIC360",RGB(170,205,235));for(int fi=0;fi<(int)projectFiles.size()&&fi<10;++fi)Text(34,116+fi*27,projectFiles[fi],focus==0&&fileSelection==fi?RGB(255,210,90):RGB(220,225,235),138);Text(14,410,"WORKSPACE",RGB(255,210,90));Text(22,254,"Editor",focus==1?RGB(255,210,90):RGB(180,190,205));Text(22,282,"Graphics",focus==2?RGB(255,210,90):RGB(180,190,205));Text(22,310,"Console",focus==3?RGB(255,210,90):RGB(180,190,205));
   Quad(178,42,742,625,RGB(20,25,33));Quad(178,42,742,34,RGB(34,43,56));Text(194,50,filename.find("hello.bas")!=std::string::npos?"hello.bas":"untitled.bas",RGB(255,210,90));Text(320,50,dirty?"* modified":"saved",RGB(130,155,175));
   for(int i=0;i<23&&top+i<(int)code.size();++i){int y=86+i*23;if(top+i==cy)Quad(188,y-2,720,22,RGB(35,48,64));char n[16];sprintf(n,"%03d",top+i+1);Text(194,y,n,RGB(90,115,140));Text(244,y,code[top+i],RGB(225,230,238),680);}
   if(focus==1&&!runMode)Text(244+TextWidth(code[cy].substr(0,cx)),86+(cy-top)*23,"_",RGB(255,210,90));
@@ -174,7 +206,8 @@ static void Render(){
   Quad(930,42,350,625,RGB(22,28,37));DrawPreview();DrawDocs();
   if(waiting){Quad(330,300,620,90,RGB(40,49,63));Edge(330,300,620,90,RGB(100,170,220));Text(350,318,prompt,RGB(255,255,255),580);Text(350,350,inputText+"_",RGB(255,210,90),580);}
   
-  Quad(0,667,1280,53,RGB(29,39,52));Text(14,678,"F1 Docs   F2 Save   F3 Open   F5 Run   Ctrl+S Save   Ctrl+Q Quit",RGB(145,190,225));Text(14,699,status,RGB(255,210,90));
+  if(fileDialog){Quad(300,150,680,420,RGB(28,36,48));Edge(300,150,680,420,RGB(95,155,205));Text(330,170,"OPEN BASIC FILE",RGB(255,210,90));Text(330,202,"Hdd1:\Basic360\*.bas",RGB(150,195,225));for(int fi=0;fi<(int)projectFiles.size()&&fi<12;++fi){int fy=238+fi*25;if(fi==fileSelection)Quad(320,fy-3,640,23,RGB(48,67,88));Text(340,fy,projectFiles[fi],fi==fileSelection?RGB(255,210,90):RGB(225,230,238),600);}Text(330,545,"UP/DOWN select   A/ENTER open   B/ESC cancel",RGB(150,195,225));}
+  Quad(0,667,1280,53,RGB(29,39,52));Text(14,678,"F1 Docs   F2 Save   F3 Open   F4 Save As   F5 Run   Ctrl+N New",RGB(145,190,225));Text(14,699,status,RGB(255,210,90));
   dev->EndScene();
  }dev->Present(0,0,0,0);
 }
@@ -185,6 +218,7 @@ static void Run(){
 static void Activate(){if(focus==0){filename=selectedFile==0?"Hdd1:\\Basic360\\untitled.bas":"Hdd1:\\Basic360\\hello.bas";Load();}else if(focus==1){status="Editor focused - type code";}else if(focus==2){runMode=!runMode;status=runMode?"Graphics preview active":"Graphics preview paused";}else{consoleOpen=!consoleOpen;status=consoleOpen?"Console shown":"Console hidden";}}
 static void Controller(){
  for(DWORD p=0;p<4;++p){XINPUT_STATE s;if(XInputGetState(p,&s)!=ERROR_SUCCESS)continue;DWORD b=s.Gamepad.wButtons,edge=b&~lastButtons;lastButtons=b;
+  if(fileDialog){if(edge&XINPUT_GAMEPAD_DPAD_UP&&fileSelection>0)--fileSelection;if(edge&XINPUT_GAMEPAD_DPAD_DOWN&&fileSelection+1<(int)projectFiles.size())++fileSelection;if(edge&XINPUT_GAMEPAD_A)OpenSelectedFile();if(edge&XINPUT_GAMEPAD_B){fileDialog=false;status="Open cancelled";}continue;}
   if(edge&XINPUT_GAMEPAD_DPAD_UP){if(focus==0)selectedFile=selectedFile?0:1;else if(focus==1&&cy>0){--cy;if(cx>(int)code[cy].size())cx=(int)code[cy].size();KeepCursorVisible();}else focus=(focus+3)%4;}
   if(edge&XINPUT_GAMEPAD_DPAD_DOWN){if(focus==0)selectedFile=selectedFile?0:1;else if(focus==1&&cy+1<(int)code.size()){++cy;if(cx>(int)code[cy].size())cx=(int)code[cy].size();KeepCursorVisible();}else focus=(focus+1)%4;}
   if(edge&XINPUT_GAMEPAD_DPAD_LEFT){if(focus==1&&cx>0)--cx;else if(focus==1)focus=0;else focus=(focus+3)%4;}
@@ -201,9 +235,10 @@ static void PumpInput(){
  Controller();
  for(DWORD p=0;p<4;++p){XINPUT_KEYSTROKE k;while(XInputGetKeystroke(p,0,&k)==ERROR_SUCCESS){WORD v=k.VirtualKey;if(v==VK_CONTROL){ctrlDown=(k.Flags&XINPUT_KEYSTROKE_KEYDOWN)!=0;continue;}if(!(k.Flags&XINPUT_KEYSTROKE_KEYDOWN))continue;bool ctrl=ctrlDown;
   if(waiting){if(v==VK_RETURN)waiting=false;else if(v==VK_BACK&&!inputText.empty())inputText.erase(inputText.size()-1);else if(k.Unicode>=32&&k.Unicode<127)inputText+=(char)k.Unicode;continue;}
-  if(v==VK_ESCAPE){if(runMode)runMode=false;else docsOpen=false;continue;}
-  if(ctrl&&v=='S'){Save();continue;}if(ctrl&&v=='O'){Load();continue;}if(ctrl&&v=='N'){NewFile();continue;}if(ctrl&&v=='Q'){alive=false;continue;}
-  if(v==VK_F1){docsOpen=!docsOpen;continue;}if(v==VK_F2){Save();continue;}if(v==VK_F3){Load();continue;}if(v==VK_F5){Run();continue;}
+  if(v==VK_ESCAPE){if(fileDialog){fileDialog=false;status="Open cancelled";}else if(runMode)runMode=false;else docsOpen=false;continue;}
+  if(ctrl&&v=='S'){Save();continue;}if(ctrl&&v=='O'){OpenDialog();continue;}if(ctrl&&v=='N'){NewFile();continue;}if(ctrl&&v=='Q'){alive=false;continue;}
+  if(fileDialog){if(v==VK_UP&&fileSelection>0)--fileSelection;else if(v==VK_DOWN&&fileSelection+1<(int)projectFiles.size())++fileSelection;else if(v==VK_RETURN)OpenSelectedFile();continue;}
+  if(v==VK_F1){docsOpen=!docsOpen;continue;}if(v==VK_F2){Save();continue;}if(v==VK_F3){OpenDialog();continue;}if(v==VK_F4){SaveAs();continue;}if(v==VK_F5){Run();continue;}
   if(focus!=1||runMode)continue;
   if(v==VK_LEFT){if(cx>0)--cx;else if(cy>0){--cy;cx=(int)code[cy].size();}}
   else if(v==VK_RIGHT){if(cx<(int)code[cy].size())++cx;else if(cy+1<(int)code.size()){++cy;cx=0;}}
@@ -214,7 +249,7 @@ static void PumpInput(){
  }}
 }
 int main(){
- _mkdir("Hdd1:\\Basic360");FILE*ex=fopen("Hdd1:\\Basic360\\hello.bas","rb");if(!ex){ex=fopen("Hdd1:\\Basic360\\hello.bas","wb");if(ex){const char*demo="# BASIC-360 3D collision demo\r\nvisible(\\"player\\", 0, 0, 0, 1, 1, 1)\r\nhitbox(\\"wall\\", 3, 0, 0, 1, 3, 5)\r\nstep = 0\r\nwhile step < 5:\r\n    move(\\"player\\", 1, 0, 0)\r\n    if collides(\\"player\\", \\"wall\\"):\r\n        print(\\"Collision!\\")\r\n        step = 5\r\n    else:\r\n        print(\\"Moving...\\")\r\n        step = step + 1\r\n";fwrite(demo,1,strlen(demo),ex);fclose(ex);}}else fclose(ex);code.push_back("# BASIC-360 graphical IDE");code.push_back("print(\"Hello from Xbox 360!\")");code.push_back("");projectFiles.push_back("untitled.bas");
+ _mkdir("Hdd1:\\Basic360");FILE*ex=fopen("Hdd1:\\Basic360\\hello.bas","rb");if(!ex){ex=fopen("Hdd1:\\Basic360\\hello.bas","wb");if(ex){const char*demo="# BASIC-360 3D collision demo\r\nvisible(\\"player\\", 0, 0, 0, 1, 1, 1)\r\nhitbox(\\"wall\\", 3, 0, 0, 1, 3, 5)\r\nstep = 0\r\nwhile step < 5:\r\n    move(\\"player\\", 1, 0, 0)\r\n    if collides(\\"player\\", \\"wall\\"):\r\n        print(\\"Collision!\\")\r\n        step = 5\r\n    else:\r\n        print(\\"Moving...\\")\r\n        step = step + 1\r\n";fwrite(demo,1,strlen(demo),ex);fclose(ex);}}else fclose(ex);code.push_back("# BASIC-360 graphical IDE");code.push_back("print(\"Hello from Xbox 360!\")");code.push_back("");RefreshFileList();
  d3d=Direct3DCreate9(D3D_SDK_VERSION);if(!d3d)return 0;D3DPRESENT_PARAMETERS pp;ZeroMemory(&pp,sizeof(pp));pp.BackBufferWidth=1280;pp.BackBufferHeight=720;pp.BackBufferFormat=D3DFMT_X8R8G8B8;pp.BackBufferCount=1;pp.SwapEffect=D3DSWAPEFFECT_DISCARD;pp.Windowed=FALSE;pp.EnableAutoDepthStencil=TRUE;pp.AutoDepthStencilFormat=D3DFMT_D24S8;
  if(FAILED(d3d->CreateDevice(D3DADAPTER_DEFAULT,D3DDEVTYPE_HAL,0,D3DCREATE_HARDWARE_VERTEXPROCESSING,&pp,&dev)))return 0;
  if(!InitTextFont())return 0;sceneRenderer.SetDevice(dev);
