@@ -206,7 +206,7 @@ static void Render(){
   Quad(930,42,350,625,RGB(22,28,37));DrawPreview();DrawDocs();
   if(waiting){Quad(330,300,620,90,RGB(40,49,63));Edge(330,300,620,90,RGB(100,170,220));Text(350,318,prompt,RGB(255,255,255),580);Text(350,350,inputText+"_",RGB(255,210,90),580);}
   
-  if(fileDialog){Quad(300,150,680,420,RGB(28,36,48));Edge(300,150,680,420,RGB(95,155,205));Text(330,170,"OPEN BASIC FILE",RGB(255,210,90));Text(330,202,"Hdd1:\Basic360\*.bas",RGB(150,195,225));for(int fi=0;fi<(int)projectFiles.size()&&fi<12;++fi){int fy=238+fi*25;if(fi==fileSelection)Quad(320,fy-3,640,23,RGB(48,67,88));Text(340,fy,projectFiles[fi],fi==fileSelection?RGB(255,210,90):RGB(225,230,238),600);}Text(330,545,"UP/DOWN select   A/ENTER open   B/ESC cancel",RGB(150,195,225));}
+  if(fileDialog){Quad(300,150,680,420,RGB(28,36,48));Edge(300,150,680,420,RGB(95,155,205));Text(330,170,"OPEN BASIC FILE",RGB(255,210,90));Text(330,202,"Hdd1:\\Basic360\\*.bas",RGB(150,195,225));for(int fi=0;fi<(int)projectFiles.size()&&fi<12;++fi){int fy=238+fi*25;if(fi==fileSelection)Quad(320,fy-3,640,23,RGB(48,67,88));Text(340,fy,projectFiles[fi],fi==fileSelection?RGB(255,210,90):RGB(225,230,238),600);}Text(330,545,"UP/DOWN select   A/ENTER open   B/ESC cancel",RGB(150,195,225));}
   Quad(0,667,1280,53,RGB(29,39,52));Text(14,678,"F1 Docs   F2 Save   F3 Open   F4 Save As   F5 Run   Ctrl+N New",RGB(145,190,225));Text(14,699,status,RGB(255,210,90));
   dev->EndScene();
  }dev->Present(0,0,0,0);
@@ -215,7 +215,7 @@ static void Run(){
  std::string src;for(size_t i=0;i<code.size();++i)src+=code[i]+"\n";consoleLines.clear();drawCommands.clear();sceneRenderer.Clear();if(physicsWorld){delete physicsWorld;physicsWorld=0;}physicsPrevious.clear();runMode=true;focus=2;
  BasicInterpreter vm(Output,Input,Graphics,Scene,Collision,Physics,Gamepad);if(!vm.Run(src))AddConsole("ERROR: "+vm.Error());AddConsole("=== program finished ===");status="Finished - F5 runs again; F1 toggles docs";
 }
-static void Activate(){if(focus==0){filename=selectedFile==0?"Hdd1:\\Basic360\\untitled.bas":"Hdd1:\\Basic360\\hello.bas";Load();}else if(focus==1){status="Editor focused - type code";}else if(focus==2){runMode=!runMode;status=runMode?"Graphics preview active":"Graphics preview paused";}else{consoleOpen=!consoleOpen;status=consoleOpen?"Console shown":"Console hidden";}}
+static void Activate(){if(focus==0){OpenDialog();}else if(focus==1){status="Editor focused - type code";}else if(focus==2){runMode=!runMode;status=runMode?"Graphics preview active":"Graphics preview paused";}else{consoleOpen=!consoleOpen;status=consoleOpen?"Console shown":"Console hidden";}}
 static void Controller(){
  for(DWORD p=0;p<4;++p){XINPUT_STATE s;if(XInputGetState(p,&s)!=ERROR_SUCCESS)continue;DWORD b=s.Gamepad.wButtons,edge=b&~lastButtons;lastButtons=b;
   if(fileDialog){if(edge&XINPUT_GAMEPAD_DPAD_UP&&fileSelection>0)--fileSelection;if(edge&XINPUT_GAMEPAD_DPAD_DOWN&&fileSelection+1<(int)projectFiles.size())++fileSelection;if(edge&XINPUT_GAMEPAD_A)OpenSelectedFile();if(edge&XINPUT_GAMEPAD_B){fileDialog=false;status="Open cancelled";}continue;}
