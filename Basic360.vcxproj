@@ -32,7 +32,6 @@
     <IntDir>$(Configuration)\obj\</IntDir>
     <TargetName>default</TargetName>
     <TargetExt>.xex</TargetExt>
-    <TargetPath>$(OutDir)default.xex</TargetPath>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Xbox 360'">
     <ClCompile>
@@ -94,5 +93,9 @@
     <ClInclude Include="src\physics.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <PropertyGroup>
+    <TargetName>default</TargetName>
+    <TargetExt>.xex</TargetExt>
+  </PropertyGroup>
   <ImportGroup Label="ExtensionTargets" />
 </Project>
