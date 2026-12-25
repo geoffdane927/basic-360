@@ -4,7 +4,7 @@ BASIC-360 is a compact interpreted language with Python-like indentation. It is 
 
 ## IDE file management
 
-The IDE saves \`.bas\` source files in \`Hdd1:\Basic360\`. Use F3 or Ctrl+O to open the file browser, F2 or Ctrl+S to save the current file, F4 for Save As, and Ctrl+N for a new unnamed source file. Save As accepts a simple filename and adds \`.bas\` when omitted.
+The IDE saves `.bas` source files in `Hdd1:\Basic360`. Use F3 or Ctrl+O to open the file browser, F2 or Ctrl+S to save the current file, F4 for Save As, and Ctrl+N for a new unnamed source file. Save As accepts a simple filename and adds `.bas` when omitted.
 
 ## Values, output, and input
 
