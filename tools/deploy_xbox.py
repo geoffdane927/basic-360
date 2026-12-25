@@ -5,12 +5,46 @@ Default target is Neighborhood name "Jtag". Override with --host or edit
 XBOX360_HOST in Basic360.vcproj. XBDM must be active on TCP port 730.
 """
 import argparse
+import ipaddress
 import os
 import socket
 import sys
 import time
 
 PORT = 730
+NAME_LOOKUP_PORT = 731
+
+
+def resolve_host(host):
+    """Resolve a Neighborhood debug name using XBDM's UDP name protocol."""
+    try:
+        ipaddress.ip_address(host)
+        return host
+    except ValueError:
+        pass
+    try:
+        return socket.gethostbyname(host)
+    except OSError:
+        pass
+
+    encoded = host.encode("ascii", "strict")
+    if not encoded or len(encoded) > 255:
+        raise RuntimeError("Invalid Xbox debug name: " + host)
+    request = bytes((1, len(encoded))) + encoded
+    udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        udp.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        udp.settimeout(3.0)
+        udp.sendto(request, ("255.255.255.255", NAME_LOOKUP_PORT))
+        while True:
+            packet, address = udp.recvfrom(512)
+            if len(packet) >= 2 and packet[0] == 2 and packet[1] == len(encoded):
+                if packet[2:].decode("ascii", "ignore").lower() == host.lower():
+                    return address[0]
+    except socket.timeout:
+        raise RuntimeError("Could not find Neighborhood console named '%s' on the LAN" % host)
+    finally:
+        udp.close()
 
 
 class XBDM:
@@ -75,6 +109,9 @@ class XBDM:
 
 
 def deploy(host, local, remote):
+    original_host = host
+    host = resolve_host(host)
+    print("Resolved %s to %s" % (original_host, host))
     directory = remote.rsplit("\\", 1)[0]
     client = XBDM(host, timeout=240)
     try:
@@ -112,7 +149,7 @@ def deploy(host, local, remote):
                                        (remote, directory))
         if code != "200":
             raise RuntimeError("Launch failed: %s %s" % (code, message))
-        print("Launched %s on %s" % (remote, host))
+        print("Launched %s on %s (%s)" % (remote, original_host, host))
     finally:
         client.close()
 
@@ -130,7 +167,7 @@ def main():
         deploy(args.host, args.xex, args.remote)
     except (OSError, RuntimeError) as exc:
         print("BASIC-360 deployment failed: %s" % exc, file=sys.stderr)
-        print("Check the Neighborhood name/IP, XBDM plugin and TCP port 730.",
+        print("Check the Neighborhood name/IP, XBDM plugin, UDP 731 name lookup and TCP 730.",
               file=sys.stderr)
         return 1
     return 0
