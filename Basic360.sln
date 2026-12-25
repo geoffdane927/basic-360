@@ -1,6 +1,6 @@
 Microsoft Visual Studio Solution File, Format Version 11.00
 # Visual Studio 2010
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Basic360", "Basic360.vcproj", "{4E8E930B-6E9B-4D0A-9B44-9DCE11A36001}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Basic360", "Basic360.vcxproj", "{4E8E930B-6E9B-4D0A-9B44-9DCE11A36001}"
 EndProject
 Global
  GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -12,5 +12,8 @@ Global
   {4E8E930B-6E9B-4D0A-9B44-9DCE11A36001}.Debug|Xbox 360.Build.0 = Debug|Xbox 360
   {4E8E930B-6E9B-4D0A-9B44-9DCE11A36001}.Release|Xbox 360.ActiveCfg = Release|Xbox 360
   {4E8E930B-6E9B-4D0A-9B44-9DCE11A36001}.Release|Xbox 360.Build.0 = Release|Xbox 360
+ EndGlobalSection
+ GlobalSection(SolutionProperties) = preSolution
+  HideSolutionNode = FALSE
  EndGlobalSection
 EndGlobal
