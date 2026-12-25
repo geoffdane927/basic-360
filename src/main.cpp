@@ -29,7 +29,7 @@ struct V2 { float x,y,z,rhw; DWORD color; };
 static const DWORD FVF2=D3DFVF_XYZRHW|D3DFVF_DIFFUSE;
 struct V3 { float x,y,z; };
 static const DWORD FVF3=D3DFVF_XYZ;
-static std::vector<std::string> projectFiles; static bool fileDialog=false; static int fileSelection=0;
+static std::vector<std::string> projectFiles; static bool fileDialog=false; static int fileSelection=0,fileTop=0;
 static void PumpInput(); static void Render();
 struct DrawCommand { std::string name; std::vector<double> a; };
 static std::vector<DrawCommand> drawCommands; static Renderer3D sceneRenderer; static PhysicsWorld* physicsWorld=0; static std::map<std::string,D3DXVECTOR3> physicsPrevious;
@@ -131,6 +131,7 @@ static void RefreshFileList(){
  if(fileSelection>=(int)projectFiles.size())fileSelection=(int)projectFiles.size()-1;
  if(fileSelection<0)fileSelection=0;
 }
+static void KeepFileSelectionVisible(){if(fileSelection<fileTop)fileTop=fileSelection;if(fileSelection>=fileTop+12)fileTop=fileSelection-11;}
 static bool ValidFileName(const std::string&name){
  if(name.empty()||name=="."||name==".."||name.find_first_of("\\/:*?\"<>|")!=std::string::npos)return false;
  return name.size()<=48;
@@ -163,8 +164,8 @@ static void OpenSelectedFile(){
  if(projectFiles.empty()||projectFiles[fileSelection]=="(no .bas files)"){status="No BASIC files found";fileDialog=false;return;}
  filename="Hdd1:\\Basic360\\"+projectFiles[fileSelection];fileDialog=false;Load();
 }
-static void OpenDialog(){RefreshFileList();fileDialog=true;fileSelection=0;status="Choose a .bas file and press A/Enter";}
-static void NewFile(){code.clear();code.push_back("");cx=cy=top=0;dirty=false;filename.clear();status="New file - use Save to name it";}
+static void OpenDialog(){RefreshFileList();fileDialog=true;fileSelection=0;fileTop=0;status="Choose a .bas file and press A/Enter";}
+static void NewFile(){fileDialog=false;code.clear();code.push_back("");cx=cy=top=0;dirty=false;filename.clear();status="New file - use Save to name it";}
 static void Insert(char c){while(cy>=(int)code.size())code.push_back("");std::string&s=code[cy];if(cx>(int)s.size())cx=(int)s.size();s.insert(s.begin()+cx,c);++cx;dirty=true;}
 static void Back(){if(cy>=(int)code.size())return;if(cx>0){code[cy].erase(cx-1,1);--cx;}else if(cy>0){cx=(int)code[cy-1].size();code[cy-1]+=code[cy];code.erase(code.begin()+cy);--cy;}dirty=true;}
 static void Newline(){while(cy>=(int)code.size())code.push_back("");std::string tail=code[cy].substr(cx);code[cy].erase(cx);int indent=0;while(indent<(int)code[cy].size()&&code[cy][indent]==' ')++indent;if(code[cy].find(':')!=std::string::npos)indent+=4;code.insert(code.begin()+cy+1,tail);++cy;cx=0;for(int i=0;i<indent;++i)Insert(' ');dirty=true;}
@@ -206,7 +207,7 @@ static void Render(){
   Quad(930,42,350,625,RGB(22,28,37));DrawPreview();DrawDocs();
   if(waiting){Quad(330,300,620,90,RGB(40,49,63));Edge(330,300,620,90,RGB(100,170,220));Text(350,318,prompt,RGB(255,255,255),580);Text(350,350,inputText+"_",RGB(255,210,90),580);}
   
-  if(fileDialog){Quad(300,150,680,420,RGB(28,36,48));Edge(300,150,680,420,RGB(95,155,205));Text(330,170,"OPEN BASIC FILE",RGB(255,210,90));Text(330,202,"Hdd1:\\Basic360\\*.bas",RGB(150,195,225));for(int fi=0;fi<(int)projectFiles.size()&&fi<12;++fi){int fy=238+fi*25;if(fi==fileSelection)Quad(320,fy-3,640,23,RGB(48,67,88));Text(340,fy,projectFiles[fi],fi==fileSelection?RGB(255,210,90):RGB(225,230,238),600);}Text(330,545,"UP/DOWN select   A/ENTER open   B/ESC cancel",RGB(150,195,225));}
+  if(fileDialog){Quad(300,150,680,420,RGB(28,36,48));Edge(300,150,680,420,RGB(95,155,205));Text(330,170,"OPEN BASIC FILE",RGB(255,210,90));Text(330,202,"Hdd1:\\Basic360\\*.bas",RGB(150,195,225));for(int fi=fileTop;fi<(int)projectFiles.size()&&fi<fileTop+12;++fi){int fy=238+(fi-fileTop)*25;if(fi==fileSelection)Quad(320,fy-3,640,23,RGB(48,67,88));Text(340,fy,projectFiles[fi],fi==fileSelection?RGB(255,210,90):RGB(225,230,238),600);}Text(330,545,"UP/DOWN select   A/ENTER open   B/ESC cancel",RGB(150,195,225));}
   Quad(0,667,1280,53,RGB(29,39,52));Text(14,678,"F1 Docs   F2 Save   F3 Open   F4 Save As   F5 Run   Ctrl+N New",RGB(145,190,225));Text(14,699,status,RGB(255,210,90));
   dev->EndScene();
  }dev->Present(0,0,0,0);
@@ -218,7 +219,7 @@ static void Run(){
 static void Activate(){if(focus==0){OpenDialog();}else if(focus==1){status="Editor focused - type code";}else if(focus==2){runMode=!runMode;status=runMode?"Graphics preview active":"Graphics preview paused";}else{consoleOpen=!consoleOpen;status=consoleOpen?"Console shown":"Console hidden";}}
 static void Controller(){
  for(DWORD p=0;p<4;++p){XINPUT_STATE s;if(XInputGetState(p,&s)!=ERROR_SUCCESS)continue;DWORD b=s.Gamepad.wButtons,edge=b&~lastButtons;lastButtons=b;
-  if(fileDialog){if(edge&XINPUT_GAMEPAD_DPAD_UP&&fileSelection>0)--fileSelection;if(edge&XINPUT_GAMEPAD_DPAD_DOWN&&fileSelection+1<(int)projectFiles.size())++fileSelection;if(edge&XINPUT_GAMEPAD_A)OpenSelectedFile();if(edge&XINPUT_GAMEPAD_B){fileDialog=false;status="Open cancelled";}continue;}
+  if(fileDialog){if(edge&XINPUT_GAMEPAD_DPAD_UP&&fileSelection>0){--fileSelection;KeepFileSelectionVisible();}if(edge&XINPUT_GAMEPAD_DPAD_DOWN&&fileSelection+1<(int)projectFiles.size()){++fileSelection;KeepFileSelectionVisible();}if(edge&XINPUT_GAMEPAD_A)OpenSelectedFile();if(edge&XINPUT_GAMEPAD_B){fileDialog=false;status="Open cancelled";}continue;}
   if(edge&XINPUT_GAMEPAD_DPAD_UP){if(focus==0){if(fileSelection>0)--fileSelection;}else if(focus==1&&cy>0){--cy;if(cx>(int)code[cy].size())cx=(int)code[cy].size();KeepCursorVisible();}else focus=(focus+3)%4;}
   if(edge&XINPUT_GAMEPAD_DPAD_DOWN){if(focus==0){if(fileSelection+1<(int)projectFiles.size())++fileSelection;}else if(focus==1&&cy+1<(int)code.size()){++cy;if(cx>(int)code[cy].size())cx=(int)code[cy].size();KeepCursorVisible();}else focus=(focus+1)%4;}
   if(edge&XINPUT_GAMEPAD_DPAD_LEFT){if(focus==1&&cx>0)--cx;else if(focus==1)focus=0;else focus=(focus+3)%4;}
@@ -237,7 +238,7 @@ static void PumpInput(){
   if(waiting){if(v==VK_RETURN)waiting=false;else if(v==VK_BACK&&!inputText.empty())inputText.erase(inputText.size()-1);else if(k.Unicode>=32&&k.Unicode<127)inputText+=(char)k.Unicode;continue;}
   if(v==VK_ESCAPE){if(fileDialog){fileDialog=false;status="Open cancelled";}else if(runMode)runMode=false;else docsOpen=false;continue;}
   if(ctrl&&v=='S'){Save();continue;}if(ctrl&&v=='O'){OpenDialog();continue;}if(ctrl&&v=='N'){NewFile();continue;}if(ctrl&&v=='Q'){alive=false;continue;}
-  if(fileDialog){if(v==VK_UP&&fileSelection>0)--fileSelection;else if(v==VK_DOWN&&fileSelection+1<(int)projectFiles.size())++fileSelection;else if(v==VK_RETURN)OpenSelectedFile();continue;}
+  if(fileDialog){if(v==VK_UP&&fileSelection>0){--fileSelection;KeepFileSelectionVisible();}else if(v==VK_DOWN&&fileSelection+1<(int)projectFiles.size()){++fileSelection;KeepFileSelectionVisible();}else if(v==VK_RETURN)OpenSelectedFile();continue;}
   if(v==VK_F1){docsOpen=!docsOpen;continue;}if(v==VK_F2){Save();continue;}if(v==VK_F3){OpenDialog();continue;}if(v==VK_F4){SaveAs();continue;}if(v==VK_F5){Run();continue;}
   if(focus!=1||runMode)continue;
   if(v==VK_LEFT){if(cx>0)--cx;else if(cy>0){--cy;cx=(int)code[cy].size();}}
