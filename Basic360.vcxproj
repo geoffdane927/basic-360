@@ -30,8 +30,6 @@
   <PropertyGroup>
     <OutDir>$(SolutionDir)$(Configuration)\</OutDir>
     <IntDir>$(Configuration)\obj\</IntDir>
-    <TargetName>default</TargetName>
-    <TargetExt>.xex</TargetExt>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Xbox 360'">
     <ClCompile>
@@ -44,7 +42,6 @@
     </ClCompile>
     <Link>
       <AdditionalDependencies>d3d9.lib;d3dx9.lib;xapilib.lib;xboxkrnl.lib;%(AdditionalDependencies)</AdditionalDependencies>
-      <OutputFile>$(OutDir)default.xex</OutputFile>
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
     <PreBuildEvent>
@@ -52,7 +49,7 @@
       <Message>Generate Montserrat bitmap font atlas</Message>
     </PreBuildEvent>
     <PostBuildEvent>
-      <Command>py -3 "$(ProjectDir)tools\deploy_xbox.py" --host "$(XBOX360_HOST)" --xex "$(TargetPath)" --remote "Hdd1:\Basic360\default.xex"</Command>
+      <Command>py -3 "$(ProjectDir)tools\deploy_xbox.py" --host "$(XBOX360_HOST)" --xex "$(OutDir)$(TargetName).xex" --remote "Hdd1:\Basic360\default.xex"</Command>
       <Message>Deploy and launch on Xbox 360 through XBDM</Message>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -90,6 +87,6 @@
     <ClInclude Include="src\renderer.h" />
     <ClInclude Include="src\physics.h" />
   </ItemGroup>
-  <Import Project="$(VCTargetsPath)\\Microsoft.Cpp.targets" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets" />
 </Project>
