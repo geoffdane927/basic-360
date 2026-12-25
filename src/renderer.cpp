@@ -1,5 +1,4 @@
 #include "renderer.h"
-#include <cstring>
 #include <cmath>
 
 struct RendererVertex { float x,y,z; DWORD color; };
@@ -26,23 +25,50 @@ bool Renderer3D::Collides(const std::string&a,const std::string&b)const{
         fabsf(x.position.y-y.position.y)*2.0f<(x.size.y+y.size.y) &&
         fabsf(x.position.z-y.position.z)*2.0f<(x.size.z+y.size.z);
 }
+
+// Xbox 360's D3DDevice does not expose the desktop D3D9 SetTransform API.
+// Project the box corners on the CPU and submit clip-space vertices instead.
+static bool ProjectPoint(const D3DXVECTOR3& p,RendererVertex& out){
+ const float eyeX=0.0f,eyeY=4.0f,eyeZ=-9.0f;
+ const float forwardX=0.0f,forwardY=-0.4061385f,forwardZ=0.9138115f;
+ const float rightX=1.0f,rightY=0.0f,rightZ=0.0f;
+ const float upX=0.0f,upY=0.9138115f,upZ=0.4061385f;
+ float dx=p.x-eyeX,dy=p.y-eyeY,dz=p.z-eyeZ;
+ float cx=dx*rightX+dy*rightY+dz*rightZ;
+ float cy=dx*upX+dy*upY+dz*upZ;
+ float cz=dx*forwardX+dy*forwardY+dz*forwardZ;
+ if(cz<0.15f)return false;
+ const float tanHalf=0.45f;
+ float nx=cx/(cz*tanHalf*(340.0f/266.0f));
+ float ny=cy/(cz*tanHalf);
+ // Preview occupies x=930..1270 and y=400..666 of the 1280x720 display.
+ float sx=1100.0f+nx*133.0f;
+ float sy=533.0f-ny*133.0f;
+ out.x=(sx/640.0f)-1.0f;
+ out.y=1.0f-(sy/360.0f);
+ out.z=0.5f;
+ out.color=0xff55c8ff;
+ return true;
+}
 void Renderer3D::DrawBox(const Object&o){
  float x=o.position.x,y=o.position.y,z=o.position.z,hx=o.size.x*0.5f,hy=o.size.y*0.5f,hz=o.size.z*0.5f;
- RendererVertex p[8]={{x-hx,y-hy,z-hz,0xff55c8ff},{x-hx,y+hy,z-hz,0xff55c8ff},{x+hx,y+hy,z-hz,0xff55c8ff},{x+hx,y-hy,z-hz,0xff55c8ff},{x-hx,y-hy,z+hz,0xff55c8ff},{x-hx,y+hy,z+hz,0xff55c8ff},{x+hx,y+hy,z+hz,0xff55c8ff},{x+hx,y-hy,z+hz,0xff55c8ff}};
- const int e[24]={0,1,1,2,2,3,3,0,4,5,5,6,6,7,7,4,0,4,1,5,2,6,3,7};
- RendererVertex lines[24];for(int i=0;i<24;++i)lines[i]=p[e[i]];
- device_->DrawPrimitiveUP(D3DPT_LINELIST,12,lines,sizeof(RendererVertex));
+ D3DXVECTOR3 p[8]={
+  D3DXVECTOR3(x-hx,y-hy,z-hz),D3DXVECTOR3(x-hx,y+hy,z-hz),
+  D3DXVECTOR3(x+hx,y+hy,z-hz),D3DXVECTOR3(x+hx,y-hy,z-hz),
+  D3DXVECTOR3(x-hx,y-hy,z+hz),D3DXVECTOR3(x-hx,y+hy,z+hz),
+  D3DXVECTOR3(x+hx,y+hy,z+hz),D3DXVECTOR3(x+hx,y-hy,z+hz)
+ };
+ const int edges[24]={0,1,1,2,2,3,3,0,4,5,5,6,6,7,7,4,0,4,1,5,2,6,3,7};
+ RendererVertex lines[24];int count=0;
+ for(int i=0;i<24;i+=2){
+  RendererVertex a,b;
+  if(ProjectPoint(p[edges[i]],a)&&ProjectPoint(p[edges[i+1]],b)){lines[count++]=a;lines[count++]=b;}
+ }
+ if(count){device_->SetFVF(RENDERER_FVF);device_->DrawPrimitiveUP(D3DPT_LINELIST,count/2,lines,sizeof(RendererVertex));}
 }
 void Renderer3D::Draw(const D3DVIEWPORT9&vp){
+ (void)vp;
  if(!device_)return;
- D3DVIEWPORT9 old;device_->GetViewport(&old);D3DVIEWPORT9 target=vp;device_->SetViewport(&target);
- D3DXMATRIX world,view,proj;D3DXMatrixIdentity(&world);
- D3DXVECTOR3 eye(0,4,-9),at(0,0,0),up(0,1,0);
- D3DXMatrixLookAtLH(&view,&eye,&at,&up);D3DXMatrixPerspectiveFovLH(&proj,0.85f,(float)vp.Width/(float)vp.Height,0.1f,100.0f);
- device_->SetTransform(D3DTS_WORLD,&world);device_->SetTransform(D3DTS_VIEW,&view);device_->SetTransform(D3DTS_PROJECTION,&proj);
  device_->SetVertexShader(0);device_->SetPixelShader(0);device_->SetFVF(RENDERER_FVF);
- device_->SetRenderState(D3DRS_LIGHTING,FALSE);device_->SetRenderState(D3DRS_ZENABLE,TRUE);
  for(size_t i=0;i<objects_.size();++i)if(objects_[i].visible)DrawBox(objects_[i]);
- D3DXMATRIX id;D3DXMatrixIdentity(&id);device_->SetTransform(D3DTS_WORLD,&id);device_->SetTransform(D3DTS_VIEW,&id);device_->SetTransform(D3DTS_PROJECTION,&id);
- device_->SetRenderState(D3DRS_ZENABLE,TRUE);device_->SetViewport(&old);
 }
