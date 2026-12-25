@@ -235,7 +235,7 @@ static void Controller(){
 static void PumpInput(){
  Controller();
  for(DWORD p=0;p<4;++p){XINPUT_KEYSTROKE k;while(XInputGetKeystroke(p,0,&k)==ERROR_SUCCESS){WORD v=k.VirtualKey;if(v==VK_CONTROL){ctrlDown=(k.Flags&XINPUT_KEYSTROKE_KEYDOWN)!=0;continue;}if(!(k.Flags&XINPUT_KEYSTROKE_KEYDOWN))continue;bool ctrl=ctrlDown;
-  if(waiting){if(v==VK_RETURN)waiting=false;else if(v==VK_BACK&&!inputText.empty())inputText.erase(inputText.size()-1);else if(k.Unicode>=32&&k.Unicode<127)inputText+=(char)k.Unicode;continue;}
+  if(waiting){if(v==VK_ESCAPE){waiting=false;inputText.clear();}else if(v==VK_RETURN)waiting=false;else if(v==VK_BACK&&!inputText.empty())inputText.erase(inputText.size()-1);else if(k.Unicode>=32&&k.Unicode<127)inputText+=(char)k.Unicode;continue;}
   if(v==VK_ESCAPE){if(fileDialog){fileDialog=false;status="Open cancelled";}else if(runMode)runMode=false;else docsOpen=false;continue;}
   if(ctrl&&v=='S'){Save();continue;}if(ctrl&&v=='O'){OpenDialog();continue;}if(ctrl&&v=='N'){NewFile();continue;}if(ctrl&&v=='Q'){alive=false;continue;}
   if(fileDialog){if(v==VK_UP&&fileSelection>0){--fileSelection;KeepFileSelectionVisible();}else if(v==VK_DOWN&&fileSelection+1<(int)projectFiles.size()){++fileSelection;KeepFileSelectionVisible();}else if(v==VK_RETURN)OpenSelectedFile();continue;}
