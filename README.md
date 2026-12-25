@@ -39,7 +39,7 @@ BASIC-360 stores source files in `Hdd1:\Basic360`. Press F3 or Ctrl+O to browse 
 
 ## Automatic Xbox 360 deployment
 
-The Visual Studio post-build step uploads `default.xex` over XBDM (TCP port 730) to `Hdd1:\Basic360\default.xex` and launches it with `magicboot`. The project macro `XBOX360_HOST` defaults to `Jtag`; change it in the project's User Macros if your Neighborhood console has a different name, or set it to the console IP. The console must have XBDM running and be reachable from the PC. The build PC needs Python 3. If the previous BASIC-360 build is still running, the deploy script cold-reboots the console before replacing it.
+The Visual Studio post-build step uploads `default.xex` over XBDM (TCP port 730) to `Hdd1:\Basic360\default.xex` and launches it with `magicboot`. The project macro `XBOX360_HOST` defaults to `Jtag`; the deploy helper resolves that Neighborhood debug name with XBDM's UDP name lookup (port 731). Change the macro in the project's User Macros if your console has a different name, or set it to the console IP. The console must have XBDM running and be reachable from the PC over TCP port 730. The build PC needs Python 3. If the previous BASIC-360 build is still running, the deploy script cold-reboots the console before replacing it.
 
 ## Build status
 
