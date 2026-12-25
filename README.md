@@ -33,6 +33,14 @@ while True:
     sleep(16)
 ```
 
+## Save and load BASIC files
+
+BASIC-360 stores source files in \`Hdd1:\Basic360\`. Press F3 or Ctrl+O to browse \`.bas\` files, F2 or Ctrl+S to save the current file, F4 for Save As, and Ctrl+N to start a new unnamed file. The project pane lists the files found in that folder.
+
+## Automatic Xbox 360 deployment
+
+The Visual Studio post-build step uploads \`default.xex\` over XBDM (TCP port 730) to \`Hdd1:\Basic360\default.xex\` and launches it with \`magicboot\`. The project macro \`XBOX360_HOST\` defaults to \`Jtag\`; change it in the project's User Macros if your Neighborhood console has a different name, or set it to the console IP. The console must have XBDM running and be reachable from the PC. The build PC needs Python 3. If the previous BASIC-360 build is still running, the deploy script cold-reboots the console before replacing it.
+
 ## Build status
 
 Open Basic360.sln in Visual Studio 2010 with the Xbox 360 XDK. Select Release | Xbox 360; expected output is default.xex.
