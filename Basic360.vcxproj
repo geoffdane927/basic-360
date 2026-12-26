@@ -25,7 +25,7 @@
   <ImportGroup Label="ExtensionSettings" />
   <ImportGroup Label="PropertySheets" />
   <PropertyGroup Label="UserMacros">
-    <XBOX360_HOST Condition="'$(XBOX360_HOST)'==''">Jtag</XBOX360_HOST>
+    <XBOX360_HOST Condition="'$(XBOX360_HOST)'==''">Xbox 720</XBOX360_HOST>
   </PropertyGroup>
   <PropertyGroup>
     <OutDir>$(SolutionDir)$(Configuration)\</OutDir>
